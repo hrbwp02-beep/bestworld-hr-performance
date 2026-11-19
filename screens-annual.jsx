@@ -13,10 +13,10 @@ const ANN_STATUS = {
 };
 const ANN_LEVEL = { ops: "พนักงานปฏิบัติการ", office: "เจ้าหน้าที่สำนักงาน", supervisor: "หัวหน้างาน", manager: "ผู้จัดการขึ้นไป" };
 const ANN_SECTION = {
-  A: "A · งานตามหน้าที่ (JD)",
+  A: "A · รายละเอียดงาน (JD)",
   B_skill: "B · ทักษะงานตามตำแหน่ง",
-  B_lead: "B · ภาวะผู้นำ",
-  C: "C · พฤติกรรมหลัก",
+  B_lead: "B · การบริหารจัดการงานและบุคลากร",
+  C: "C · ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น",
 };
 const ANN_RATING = [
   [1, "ต่ำกว่าที่คาดหวังมาก"], [2, "ต่ำกว่าที่คาดหวัง"], [3, "ตามที่คาดหวัง"], [4, "ดีกว่าที่คาดหวัง"], [5, "โดดเด่น"],
@@ -403,7 +403,7 @@ function AnnualForm({ id, onBack }) {
   const allRated = live.rated === items.length && items.length > 0;
   const shownGrade = r.eligible && allRated ? (useAdj ? r.grade : live.grade) : null;
   const parts = annParts({ avg_a: live.av.A, avg_b: live.av.B, avg_c: live.av.C }, w);
-  const SEC_NAME = { A: "A งานตาม JD", B: lead ? "B ภาวะผู้นำ" : "B ทักษะงาน", C: "C พฤติกรรมหลัก" };
+  const SEC_NAME = { A: "A รายละเอียดงาน (JD)", B: lead ? "B การบริหารจัดการงานและบุคลากร" : "B ทักษะงาน", C: "C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น" };
   const deds = f.deductions || [];
   const evs = f.events || [];
   const tenure = (() => { if (!r.hire_date) return "—"; const [y, m] = r.hire_date.split("-").map(Number); const now = new Date(); let mm = (now.getFullYear() - y) * 12 + now.getMonth() + 1 - m; return Math.floor(mm / 12) + " ปี " + (mm % 12) + " เดือน"; })();
@@ -675,7 +675,7 @@ function AnnualOverview({ rows, rowsAll, cycle }) {
         <Stat icon="checkCircle" label="รอ HR อนุมัติ" value={cnt("reviewed") + cnt("submitted")} tone="#0d9488" soft="#e2f4f2" />
         <Stat icon="award" label="อนุมัติแล้ว" value={cnt("approved")} tone="#16a34a" soft="#e7f6ec" />
       </div>
-      {noJd > 0 && <Card pad><div style={{ color: "#b45309", fontSize: 13.5 }}><Icon name="alert" size={15} /> มี {noJd} คนที่ยังไม่ผูก JD — ใบของคนกลุ่มนี้มีแค่พฤติกรรมหลัก (แก้ได้ที่แท็บ รายชื่อ & ผู้ประเมิน)</div></Card>}
+      {noJd > 0 && <Card pad><div style={{ color: "#b45309", fontSize: 13.5 }}><Icon name="alert" size={15} /> มี {noJd} คนที่ยังไม่ผูก JD — ใบของคนกลุ่มนี้มีแค่ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น (แก้ได้ที่แท็บ รายชื่อ & ผู้ประเมิน)</div></Card>}
       <Card>
         <CardHead title="การกระจายเกรด" sub={graded + " คนที่ให้คะแนนครบแล้ว"} right={annIsHR() ? <button className="btn btn-soft btn-sm" onClick={exportCsv}><Icon name="download" size={14} />ส่งออก CSV ไป Bplus</button> : null} />
         <div className="row wrap" style={{ gap: 10, padding: "0 20px 18px" }}>
@@ -1009,9 +1009,9 @@ function AnnualItems({ rows }) {
         </Card>
       ))}
       <Card>
-        <CardHead title="หัวข้อกลางทั้งบริษัท" sub="C พฤติกรรมหลัก (ทุกคน) · B ภาวะผู้นำ (หัวหน้างานและผู้จัดการ)" />
+        <CardHead title="หัวข้อกลางทั้งบริษัท" sub="C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น (ทุกคน) · B การบริหารจัดการงานและบุคลากร (หัวหน้างานและผู้จัดการ)" />
         <div style={{ padding: "0 20px 16px", display: "grid", gap: 10 }}>
-          {common.map((c) => <div key={c.id}><div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>{c.kind === "core" ? "C พฤติกรรมหลัก" : "B ภาวะผู้นำ"} ข้อ {c.seq}</div><ItemRow it={c} onSave={(p) => saveCommon(c, p)} /></div>)}
+          {common.map((c) => <div key={c.id}><div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>{c.kind === "core" ? "C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น" : "B การบริหารจัดการงานและบุคลากร"} ข้อ {c.seq}</div><ItemRow it={c} onSave={(p) => saveCommon(c, p)} /></div>)}
         </div>
       </Card>
     </>
@@ -1112,18 +1112,18 @@ function AnnDeptCheck({ rows, cycle }) {
   };
   const fillTxt = { evaluator: "ผู้ประเมินกรอกเอง", dept: "บัญชีหน่วยงานกรอก", hr: "HR กรอก" };
   const actTxt = { insert: "เพิ่มหัวข้อ", update: "แก้หัวข้อ", delete: "ลบหัวข้อ", person_insert: "เพิ่มหัวข้อเฉพาะคน", person_update: "แก้หัวข้อเฉพาะคน", person_delete: "ลบหัวข้อเฉพาะคน" };
-  const secTxt = { A: "A งาน JD", B: "B ทักษะ" };
+  const secTxt = { A: "A รายละเอียดงาน (JD)", B: "B ทักษะ" };
 
   return (
     <>
       <Card pad>
         <div style={{ fontSize: 14, lineHeight: 1.7 }}>
-          <b>ขั้นตอน:</b> ① ตรวจรายชื่อ ตำแหน่ง JD และผู้ประเมินของหน่วยงานด้านล่าง ② ตรวจ/แก้หัวข้อประเมินตาม JD (ส่วน A งานตามหน้าที่ และ B ทักษะงาน) ③ กด <b>ยืนยันข้อมูลถูกต้อง</b> หรือ <b>แจ้ง HR แก้</b> (เช่น ชื่อตก ตำแหน่งผิด ผู้ประเมินผิด)
+          <b>ขั้นตอน:</b> ① ตรวจรายชื่อ ตำแหน่ง JD และผู้ประเมินของหน่วยงานด้านล่าง ② ตรวจ/แก้หัวข้อประเมินตาม JD (ส่วน A รายละเอียดงาน (JD) และ B ทักษะงาน) ③ กด <b>ยืนยันข้อมูลถูกต้อง</b> หรือ <b>แจ้ง HR แก้</b> (เช่น ชื่อตก ตำแหน่งผิด ผู้ประเมินผิด)
           <div style={{ marginTop: 6, color: open ? "#15803d" : "#be123c" }}>
             <Icon name="clock" size={14} /> {until ? (open ? "แก้หัวข้อได้ถึง " + annDate(until) : "หมดเวลาแก้หัวข้อแล้ว (" + annDate(until) + ") — ถ้าต้องแก้เพิ่ม แจ้ง HR") : (hr ? "HR แก้ได้ตลอด · ยังไม่ได้เปิดให้หน่วยงานแก้" : "ยังไม่เปิดให้หน่วยงานแก้หัวข้อ")}
             {hr && " · (HR เปลี่ยนวันได้ที่ perf_cycles.config.dept_item_edit_until)"}
           </div>
-          <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>หัวข้อ C พฤติกรรมหลัก และ B ภาวะผู้นำ ใช้ทั้งบริษัท หน่วยงานแก้ไม่ได้ · การแก้ทุกครั้งบันทึกชื่อผู้แก้และเวลา HR ตรวจย้อนหลังได้</div>
+          <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>หัวข้อ C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น และ B การบริหารจัดการงานและบุคลากร ใช้ทั้งบริษัท หน่วยงานแก้ไม่ได้ · การแก้ทุกครั้งบันทึกชื่อผู้แก้และเวลา HR ตรวจย้อนหลังได้</div>
         </div>
         {depts.length > 1 && <div className="row wrap" style={{ gap: 10, marginTop: 12, alignItems: "center" }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>หน่วยงาน</span>
@@ -1179,7 +1179,7 @@ function AnnDeptCheck({ rows, cycle }) {
         const bUsed = sec === "A" || (isP ? !!(pRow && (pRow.level === "ops" || pRow.level === "office")) : useBy(jd).some((r) => r.level === "ops" || r.level === "office"));
         return (
           <Card key={sec}>
-            <CardHead title={sec === "A" ? ANN_SECTION.A : ANN_SECTION.B_skill} sub={its.length + " ข้อ" + (bUsed ? "" : " · คนที่ใช้ JD นี้เป็นหัวหน้า/ผู้จัดการ ส่วน B ใช้หัวข้อภาวะผู้นำแทน")}
+            <CardHead title={sec === "A" ? ANN_SECTION.A : ANN_SECTION.B_skill} sub={its.length + " ข้อ" + (bUsed ? "" : " · คนที่ใช้ JD นี้เป็นหัวหน้า/ผู้จัดการ ส่วน B ใช้หัวข้อการบริหารจัดการงานและบุคลากรแทน")}
               right={open ? <button className="btn btn-soft btn-sm" onClick={() => addItem(sec)}><Icon name="plus" size={14} />เพิ่มหัวข้อ</button> : null} />
             <div style={{ padding: "0 20px 16px", display: "grid", gap: 10 }}>
               {its.map((it, i) => open
@@ -1190,9 +1190,9 @@ function AnnDeptCheck({ rows, cycle }) {
           </Card>);
       })}
       <Card>
-        <CardHead title="หัวข้อกลางทั้งบริษัท (ดูอย่างเดียว)" sub="C พฤติกรรมหลัก ใช้กับทุกคน · B ภาวะผู้นำ ใช้กับหัวหน้างานและผู้จัดการ" />
+        <CardHead title="หัวข้อกลางทั้งบริษัท (ดูอย่างเดียว)" sub="C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น ใช้กับทุกคน · B การบริหารจัดการงานและบุคลากร ใช้กับหัวหน้างานและผู้จัดการ" />
         <div style={{ padding: "0 20px 16px", display: "grid", gap: 6 }}>
-          {common.map((c) => <div key={c.id} style={{ fontSize: 13 }}><span className="muted">{c.kind === "core" ? "C" : "B ภาวะผู้นำ"} {c.seq}.</span> <b>{c.title}</b>{c.standard ? <span className="muted"> — {c.standard}</span> : null}</div>)}
+          {common.map((c) => <div key={c.id} style={{ fontSize: 13 }}><span className="muted">{c.kind === "core" ? "C" : "B การบริหารจัดการงานและบุคลากร"} {c.seq}.</span> <b>{c.title}</b>{c.standard ? <span className="muted"> — {c.standard}</span> : null}</div>)}
         </div>
       </Card>
 
@@ -1293,7 +1293,7 @@ function AnnualReports({ rows, cycle, only }) {
   let H = [], R = [], note = "", loading = false;
   if (rep === "annual") {
     if (!extra.allRows) loading = true;
-    H = ["รหัส", "ชื่อ-สกุล", "ตำแหน่ง", "หน่วยงาน", "#ปี", "#A งาน JD (%)", "#B (%)", "#C พฤติกรรม (%)", "#ผลงาน (เต็ม 90)", "#มาทำงาน (เต็ม 10)", "#หักใบเตือน", "#คะแนนรวม", "เกรด"];
+    H = ["รหัส", "ชื่อ-สกุล", "ตำแหน่ง", "หน่วยงาน", "#ปี", "#A รายละเอียดงาน (JD) (%)", "#B (%)", "#C ระเบียบพื้นฐาน/ทำงานร่วมกัน (%)", "#ผลงาน (เต็ม 90)", "#มาทำงาน (เต็ม 10)", "#หักใบเตือน", "#คะแนนรวม", "เกรด"];
     R = (extra.allRows || []).filter((r) => r.eligible && inDept(r) && (!onlyAppr || r.status === "approved"))
       .sort((a, b) => String(a.employee_id).localeCompare(String(b.employee_id)) || String(a._year).localeCompare(String(b._year)))
       .map((r) => [r.employee_id, r.name, r.position, r.dept_name, r._year, pct(r.avg_a), pct(r.avg_b), pct(r.avg_c), r.perf_pct == null ? "" : (0.9 * r.perf_pct).toFixed(1), annFmt(r.attendance_points), Number(r.warning_points) ? "−" + annFmt(r.warning_points) : "0", totalTxt(r), r.grade || ""]);
@@ -1328,7 +1328,7 @@ function AnnualReports({ rows, cycle, only }) {
     note = "คะแนนเดิมของผู้ประเมินคนที่ 1 ถูกเก็บถาวร แก้หรือลบไม่ได้ · ใช้ประกอบการ Calibration";
   } else if (rep === "gap") {
     if (!extra.gap) loading = true;
-    const SEC = { A: "A งานตาม JD", B: "B ทักษะ/ภาวะผู้นำ", C: "C พฤติกรรมหลัก" };
+    const SEC = { A: "A รายละเอียดงาน (JD)", B: "B ทักษะ/การบริหารจัดการงานและบุคลากร", C: "C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น" };
     H = ["ส่วน", "หัวข้อ", "หน่วยงาน", "#จำนวนคน", "#ระดับเฉลี่ย", "#Gap", "#ต่ำกว่าคาดหวัง (คน)", "#เกินคาดหวัง (คน)"];
     R = (extra.gap || []).filter((g) => dept === "all" || g.dept_name === dept)
       .sort((a, b) => Number(a.gap) - Number(b.gap) || b.n_below - a.n_below)
@@ -1504,7 +1504,7 @@ function annXlsx(filename, sheets) {
 // ใบแจ้งผลรายคน 1 หน้า (ใช้ทั้งรายงาน "แจ้งผล" และรายงานผู้บริหาร)
 function annInformPage(r, cycle, showMoney) {
   const cfg = cycle.config || {}, bands = cfg.bands || [];
-  const SEC = { A: "A งานตามหน้าที่ (JD)", B: "B ทักษะงาน / ภาวะผู้นำ", C: "C พฤติกรรมหลัก" };
+  const SEC = { A: "A รายละเอียดงาน (JD)", B: "B ทักษะงาน / การบริหารจัดการงานและบุคลากร", C: "C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น" };
   const ps = annParts(r, (cfg.weights || {})[r.level] || {});
   const band = bands.find((b) => b[1] === r.grade);
   return `<div class="page">${annPrintHead("ใบแจ้งผลการประเมินผลการปฏิบัติงานประจำปี", cycle.name + " · เลขที่ " + r.doc_no)}
@@ -1594,7 +1594,7 @@ function AnnExecReport({ rows, cycle }) {
     const s3 = [...head, ["หน่วยงาน", "ส่วน / สายการประเมิน", ...gH], ...bySec.map(({ k, s }) => [...k.split(" › "), ...gVals(s)])];
     // ชีต 4 รายบุคคล
     const pH = ["เลขที่ใบ", "รหัส", "ชื่อ-สกุล", "ตำแหน่ง", "หน่วยงาน", "ส่วน / สาย", "ระดับ", "JD", "ผู้ประเมินคนที่ 1", "ผู้ประเมินคนที่ 2", "สถานะ",
-      "A งาน JD (%)", "B ทักษะ/ภาวะผู้นำ (%)", "C พฤติกรรม (%)", "ผลงาน (เต็ม 90)", "มาทำงาน (เต็ม 10)", "หักใบเตือน", "คะแนนรวม", "เกรด", "ความหมายเกรด",
+      "A รายละเอียดงาน (JD) (%)", "B ทักษะ/การบริหารจัดการงานและบุคลากร (%)", "C ระเบียบพื้นฐาน/ทำงานร่วมกัน (%)", "ผลงาน (เต็ม 90)", "มาทำงาน (เต็ม 10)", "หักใบเตือน", "คะแนนรวม", "เกรด", "ความหมายเกรด",
       "HR ปรับผล", "คะแนนที่ระบบคิด", "เกรดที่ระบบคิด", "เหตุผลการปรับ", ...(money ? ["โบนัส (เดือน)", "สัดส่วนอายุงาน", "โบนัสสุทธิ (เดือน)", "ขึ้นเงินเดือน (%)"] : []), "ความเห็นผู้ประเมิน"];
     const s4 = [...head, pH, ...list.map((r) => [r.doc_no, r.employee_id, r.name, r.position, annDeptOf(r), annSecOf(r), ANN_LEVEL[r.level] || r.level || "", r.jd_id || "", r.evaluator_name || "", r.reviewer_name || "", statusTxt(r),
       pct(r.avg_a), pct(r.avg_b), pct(r.avg_c), r.perf_pct == null ? null : annNum(0.9 * r.perf_pct), annNum(r.attendance_points), Number(r.warning_points) ? -annNum(r.warning_points) : 0,
@@ -1611,7 +1611,7 @@ function AnnExecReport({ rows, cycle }) {
       ...list.filter((r) => dBy[r.employee_id]).map((r) => [r.employee_id, r.name, annDeptOf(r), ...kinds.map((k) => dBy[r.employee_id][k] || null), annNum(r.attendance_points), Number(r.warning_points) ? -annNum(r.warning_points) : 0])];
     // ชีต 6 หัวข้อที่ต้องพัฒนา (Gap)
     const dset = new Set(list.map(annDeptOf));
-    const SEC = { A: "A งานตาม JD", B: "B ทักษะ/ภาวะผู้นำ", C: "C พฤติกรรมหลัก" };
+    const SEC = { A: "A รายละเอียดงาน (JD)", B: "B ทักษะ/การบริหารจัดการงานและบุคลากร", C: "C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น" };
     const s6 = [...head, ["ส่วน", "หัวข้อ", "หน่วยงาน", "จำนวนคน", "ระดับเฉลี่ย (1–5)", "Gap (เทียบระดับ 3)", "ต่ำกว่าคาดหวัง (คน)", "เกินคาดหวัง (คน)"],
       ...(gap || []).filter((g) => dset.has(g.dept_name)).sort((a, b) => Number(a.gap) - Number(b.gap))
         .map((g) => [SEC[g.section] || g.section, g.title, g.dept_name, Number(g.n_rated), annNum(g.avg_rating, 2), annNum(g.gap, 2), Number(g.n_below || 0), Number(g.n_above || 0)])];
@@ -1885,7 +1885,7 @@ function AnnualFlow({ rows, go }) {
       <AnnPanel title="วิธีคิดคะแนน">
         <div style={{ fontSize: 13.5, lineHeight: 1.8 }}>
           <b>คะแนนรวม = ผลงาน (เต็ม 90) + การมาทำงาน (เต็ม 10) − หักใบเตือน</b><br />
-          ผลงาน = ส่วน A งานตาม JD + B ทักษะงาน/ภาวะผู้นำ + C พฤติกรรมหลัก ถ่วงน้ำหนักตามระดับตำแหน่ง · ระดับ 3 ทุกข้อ = 70% (ตามมาตรฐาน) · ระดับ 5 = 100%<br />
+          ผลงาน = ส่วน A รายละเอียดงาน (JD) + B ทักษะงาน/การบริหารจัดการงานและบุคลากร + C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น ถ่วงน้ำหนักตามระดับตำแหน่ง · ระดับ 3 ทุกข้อ = 70% (ตามมาตรฐาน) · ระดับ 5 = 100%<br />
           เกรด: {(window.PERF_BANDS || window.BANDS_DEFAULT).map((b) => b[1] + " ≥ " + b[0]).join(" · ")}
         </div>
       </AnnPanel>
@@ -2054,7 +2054,7 @@ function AnnCriteria({ cycle, rows, reload }) {
     <Card>
       <CardHead title="เกณฑ์ของรอบนี้" sub="แก้ได้ · น้ำหนักแต่ละระดับต้องรวม 100 · ใส่ 0 = ไม่ประเมินส่วนนั้น (หัวข้อส่วนนั้นจะหายจากใบ)" />
       <div className="tbl-wrap"><table className="tbl">
-        <thead><tr><th>ระดับตำแหน่ง</th><th>A งานตาม JD (%)</th><th>B ทักษะ/ภาวะผู้นำ (%)</th><th>C พฤติกรรมหลัก (%)</th><th>รวม</th></tr></thead>
+        <thead><tr><th>ระดับตำแหน่ง</th><th>A รายละเอียดงาน (JD) (%)</th><th>B ทักษะ/การบริหารจัดการงานและบุคลากร (%)</th><th>C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น (%)</th><th>รวม</th></tr></thead>
         <tbody>{Object.entries(w).map(([k, v]) => { const t = (v.A || 0) + (v.B || 0) + (v.C || 0); return (
           <tr key={k}><td>{ANN_LEVEL[k] || k}</td>{["A", "B", "C"].map((s) => <td key={s}>{N(v[s], (x) => setWv(k, s, x))}</td>)}
             <td className="num" style={{ color: t === 100 ? "var(--green)" : "var(--red)", fontWeight: 700 }}>{t}</td></tr>); })}</tbody>

@@ -2031,6 +2031,7 @@ function AnnCriteria({ cycle, rows, reload }) {
   const [bands, setBands] = useAnnS(JSON.parse(JSON.stringify(cfg.bands || [])));
   const [raise, setRaise] = useAnnS(cfg.raise_pct ?? 0);
   const [busy, setBusy] = useAnnS(false);
+  const isAdmin = (window.CURRENT_USER || {}).role === "admin"; // สัดส่วน A/B/C แก้ได้เฉพาะ admin (trigger perf_cycles_weights_guard)
   const sent = (rows || []).filter((r) => !annTodoStatus(r.status)).length;
   const setWv = (lv, k, v) => setW({ ...w, [lv]: { ...w[lv], [k]: Number(v) } });
   const setB = (i, j, v) => setBands(bands.map((b, x) => x === i ? b.map((y, z) => z === j ? (j === 1 || j === 3 ? v : Number(v)) : y) : b));
@@ -2044,19 +2045,19 @@ function AnnCriteria({ cycle, rows, reload }) {
     // อ่าน config ล่าสุดก่อน แก้เฉพาะ 3 ค่านี้ ไม่ทับค่าอื่น (เช่น โหมดทดลอง คะแนนหัก)
     const { data, error } = await window.sb.from("perf_cycles").select("config").eq("id", cycle.id).single();
     if (error) { setBusy(false); toast(error.message, "x"); return; }
-    const { error: e2 } = await window.sb.from("perf_cycles").update({ config: { ...data.config, weights: w, bands, raise_pct: Number(raise) }, updated_at: new Date().toISOString() }).eq("id", cycle.id);
+    const { error: e2 } = await window.sb.from("perf_cycles").update({ config: { ...data.config, weights: isAdmin ? w : data.config.weights, bands, raise_pct: Number(raise) }, updated_at: new Date().toISOString() }).eq("id", cycle.id);
     setBusy(false);
     if (e2) { toast(e2.message, "x"); return; }
     toast("บันทึกเกณฑ์แล้ว — หน้าอื่นจะใช้เกณฑ์ใหม่หลังรีเฟรชหน้าเว็บ", "check"); reload();
   };
-  const N = (v, on, wd) => <input className="input" type="number" style={{ width: wd || 80, padding: "5px 8px" }} value={v} onChange={(e) => on(e.target.value)} />;
+  const N = (v, on, wd, ro) => <input className="input" type="number" disabled={!!ro} style={{ width: wd || 80, padding: "5px 8px" }} value={v} onChange={(e) => on(e.target.value)} />;
   return (
     <Card>
-      <CardHead title="เกณฑ์ของรอบนี้" sub="แก้ได้ · น้ำหนักแต่ละระดับต้องรวม 100 · ใส่ 0 = ไม่ประเมินส่วนนั้น (หัวข้อส่วนนั้นจะหายจากใบ)" />
+      <CardHead title="เกณฑ์ของรอบนี้" sub={(isAdmin ? "สัดส่วนแก้ได้เฉพาะผู้ดูแลระบบ (admin)" : "สัดส่วน A/B/C ล็อกไว้ — แก้ได้เฉพาะผู้ดูแลระบบ (admin)") + " · ปี 2569 ทุกระดับใช้ 50/30/20 · ต้องรวม 100 · ใส่ 0 = ไม่ประเมินส่วนนั้น"} />
       <div className="tbl-wrap"><table className="tbl">
         <thead><tr><th>ระดับตำแหน่ง</th><th>A รายละเอียดงาน (JD) (%)</th><th>B การบริหารจัดการงานและบุคลากร (%)</th><th>C ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น (%)</th><th>รวม</th></tr></thead>
         <tbody>{Object.entries(w).map(([k, v]) => { const t = (v.A || 0) + (v.B || 0) + (v.C || 0); return (
-          <tr key={k}><td>{ANN_LEVEL[k] || k}</td>{["A", "B", "C"].map((s) => <td key={s}>{N(v[s], (x) => setWv(k, s, x))}</td>)}
+          <tr key={k}><td>{ANN_LEVEL[k] || k}</td>{["A", "B", "C"].map((s) => <td key={s}>{N(v[s], (x) => setWv(k, s, x), null, !isAdmin)}</td>)}
             <td className="num" style={{ color: t === 100 ? "var(--green)" : "var(--red)", fontWeight: 700 }}>{t}</td></tr>); })}</tbody>
       </table></div>
       <div className="tbl-wrap" style={{ marginTop: 8 }}><table className="tbl">

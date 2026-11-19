@@ -3,12 +3,12 @@ const ExcelJS = require("exceljs");
 const { HyperFormula } = require("hyperformula");
 const fs = require("fs");
 
-const expect = { // จาก perf_results (ทดสอบแล้ว rollback)
-  "120025": { perf: 62.55, att: -5, total: 57.6, grade: "D" },
-  "180008": { perf: 62.442, att: 10, total: 72.4, grade: "B" },
-  "180025": { perf: 60.975, att: 10, total: 71.0, grade: "B" },
-  "180213": { perf: 60.975, att: 8, total: 69.0, grade: "C" },
-  "610168": { perf: 60.975, att: -5, total: 56.0, grade: "D" },
+const expect = { // จาก perf_results (ทดสอบแล้ว rollback) · สัดส่วน 50/30/20 ทุกระดับ 19/11/2569
+  "120025": { perf: 62.775, att: -5, total: 57.8, grade: "D" },
+  "180008": { perf: 62.775, att: 10, total: 72.8, grade: "B" },
+  "180025": { perf: 58.95, att: 10, total: 69.0, grade: "C" },
+  "180213": { perf: 58.95, att: 8, total: 67.0, grade: "C" },
+  "610168": { perf: 58.95, att: -5, total: 54.0, grade: "D" },
 };
 const files = { "120025": "ซ่อมบำรุง", "180008": "ฝ่ายผลิต", "180025": "ฝ่ายผลิต", "180213": "ทรัพยากรบุคคล", "610168": "ฝ่ายผลิต" };
 

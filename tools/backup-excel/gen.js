@@ -12,7 +12,7 @@ const W = cfg.weights;
 const BANDS = cfg.bands.slice().sort((a, b) => a[0] - b[0]); // น้อย → มาก สำหรับ MATCH
 const FONT = "Tahoma";
 const LEVEL = { ops: "พนักงานปฏิบัติการ", office: "เจ้าหน้าที่สำนักงาน", supervisor: "หัวหน้างาน", manager: "ผู้จัดการขึ้นไป" };
-const SECNAME = { A: "A · รายละเอียดงาน (JD)", B_skill: "B · ทักษะงานตามตำแหน่ง", B_lead: "B · การบริหารจัดการงานและบุคลากร", C: "C · ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น" };
+const SECNAME = { A: "A · รายละเอียดงาน (JD)", B_skill: "B · การบริหารจัดการงานและบุคลากร", B_lead: "B · การบริหารจัดการงานและบุคลากร", C: "C · ระเบียบพื้นฐานและการทำงานร่วมกับผู้อื่น" };
 const DEDUCT = { late: "มาสาย", absent: "ขาดงาน", personal_over: "ลากิจเกินสิทธิ์", sick_over: "ลาป่วยเกินสิทธิ์", sick_no_cert: "ลาป่วยไม่มีใบรับรองแพทย์", unapproved: "ลาโดยไม่ได้รับอนุมัติ", unpaid: "ลาไม่รับค่าจ้าง", warn_verbal: "หนังสือเตือนด้วยวาจา", warn_written_1: "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 1", warn_written_2: "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 2", warn_written_3: "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 3", suspend: "พักงาน", adjust: "ปรับคะแนน" };
 const thDate = (s) => { if (!s) return "—"; const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return d + "/" + m + "/" + (y + 543); };
 

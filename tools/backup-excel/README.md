@@ -2,7 +2,7 @@
 
 ใช้เมื่อระบบออนไลน์ใช้งานไม่ได้ หรือข้อมูลในระบบผิด · สร้างครั้งแรก 19/11/2569 → `Desktop/ระบบ HR/แบบประเมินสำรอง Excel 2569/`
 
-- 1 ไฟล์ต่อหน่วยงาน (บัญชีหน่วยงานต้องไม่เห็นข้อมูลหน่วยงานอื่น) · แท็บ วิธีใช้ · สรุป · ใบรายคน (ชื่อแท็บ = รหัสพนักงาน) · เกณฑ์
+- 1 ไฟล์ต่อหน่วยงาน (บัญชีหน่วยงานต้องไม่เห็นข้อมูลหน่วยงานอื่น) · ใบของหัวหน้างาน/ผู้จัดการ และหัวหน้า/ผจก.ตาม hr_departments แยกไปไฟล์ "หัวหน้างานและผู้จัดการ (สำหรับ HR)" (กฎเดียวกับ perf_can_see — บัญชีหน่วยงานไม่เห็นใบเหล่านี้) · แท็บ วิธีใช้ · สรุป · ใบรายคน (ชื่อแท็บ = รหัสพนักงาน) · เกณฑ์
 - หัวข้อเลือกตามกฎเดียวกับ `perf_items()` (A จาก JD หรือหัวข้อเฉพาะคน, B ทักษะสำหรับ ops/office หรือภาวะผู้นำสำหรับ supervisor/manager, C พฤติกรรมหลัก, ตัดส่วนที่น้ำหนัก 0)
 - สูตรเลียนแบบ `perf_results()`: เฉลี่ยถ่วงน้ำหนักข้อ → 70+(avg−3)×15 → 0.9×รวมตามน้ำหนักส่วน + (10 − หักมาทำงาน) − ใบเตือน → ROUND 1 ตำแหน่ง → เกรดจาก ROUND เป็นจำนวนเต็ม
 - ช่องระดับ = Data Validation 1–5 · ชีตล็อกแบบไม่มีรหัสผ่าน (กันสูตรเสีย)
@@ -16,7 +16,8 @@
 ```sql
 with p as (
   select a.id, a.employee_id, e.name, e.position, e.dept, d.name dept_name, a.level, a.jd_id, j.title jd_title, a.own_items,
-         a.doc_no, ev.name ev1, rv.name ev2, a.evaluator_id, a.reviewer_id,
+         a.doc_no, ev.name ev1,
+         exists(select 1 from hr_departments hd where hd.id=e.dept and a.employee_id in (coalesce(hd.supervisor_id,''),coalesce(hd.manager_id,''))) is_head, rv.name ev2, a.evaluator_id, a.reviewer_id,
          (select l.name from perf_line_members m join perf_lines l on l.id=m.line_id where m.employee_id=a.employee_id limit 1) line_name,
          coalesce((select sum(points) from perf_deductions x where x.cycle_id='2569' and x.employee_id=a.employee_id and not x.waived and x.kind not in ('warn_verbal','warn_written_1','warn_written_2','warn_written_3','suspend')),0) orange,
          coalesce((select sum(points) from perf_deductions x where x.cycle_id='2569' and x.employee_id=a.employee_id and not x.waived and x.kind in ('warn_verbal','warn_written_1','warn_written_2','warn_written_3','suspend')),0) warn,

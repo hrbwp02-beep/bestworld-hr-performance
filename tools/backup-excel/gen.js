@@ -218,10 +218,10 @@ function guideSheet(wb, deptName, n) {
   ws.protect("", { selectLockedCells: true, selectUnlockedCells: true });
 }
 
-function summarySheet(ws, list, metas) {
+function summarySheet(ws, list, metas, title) {
   const H = ["ลำดับ", "รหัส", "ชื่อ-สกุล", "ตำแหน่ง", "ระดับ", "JD", "ผู้ประเมินคนที่ 1", "ให้คะแนนแล้ว", "A ระดับเฉลี่ย", "B ระดับเฉลี่ย", "C ระดับเฉลี่ย", "ผลงาน (90)", "มาทำงาน (10)", "หักใบเตือน", "คะแนนรวม", "เกรด"];
   ws.columns = [6, 9, 26, 30, 16, 9, 24, 11, 9, 9, 9, 10, 10, 9, 10, 10].map((w) => ({ width: w }));
-  ws.mergeCells("A1:P1"); ws.getCell("A1").value = "สรุปผลการประเมิน 2569 — " + (list[0].dept_name || list[0].dept); ws.getCell("A1").font = f({ size: 14, bold: true, color: { argb: C.navy } });
+  ws.mergeCells("A1:P1"); ws.getCell("A1").value = "สรุปผลการประเมิน 2569 — " + (title || list[0].dept_name || list[0].dept); ws.getCell("A1").font = f({ size: 14, bold: true, color: { argb: C.navy } });
   ws.mergeCells("A2:P2"); ws.getCell("A2").value = "ทุกช่องดึงจากใบรายคนอัตโนมัติ (สีเขียว = ลิงก์จากแท็บอื่น) · กดรหัสเพื่อเปิดใบของคนนั้น"; ws.getCell("A2").font = f({ color: { argb: C.note } });
   H.forEach((t, i) => { const c = ws.getRow(4).getCell(i + 1); c.value = t; c.font = f({ bold: true, color: { argb: C.white } }); c.fill = fill(C.navy); c.border = border; c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; });
   ws.getRow(4).height = 30;
@@ -253,18 +253,18 @@ function summarySheet(ws, list, metas) {
   ws.protect("", { selectLockedCells: true, selectUnlockedCells: true, autoFilter: true, sort: true, formatColumns: true });
 }
 
-async function build(deptId, list) {
+async function build(deptId, list, title) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "ฝ่ายทรัพยากรบุคคล BWP"; wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
-  const deptName = list[0].dept_name || deptId;
+  const deptName = title || list[0].dept_name || deptId;
   guideSheet(wb, deptName, list.length);
   // แท็บสรุปสร้างก่อน (ให้อยู่ลำดับที่ 2) แล้วเติมเนื้อหาหลังรู้ตำแหน่งเซลล์ของแต่ละใบ
   const sum = wb.addWorksheet("สรุป", { views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
     pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
   const metas = list.map((p) => personSheet(wb, p));
   criteriaSheet(wb);
-  summarySheet(sum, list, metas);
+  summarySheet(sum, list, metas, title);
   wb.views = [{ activeTab: 0 }];
   const file = path.join(OUT, "แบบประเมินสำรอง 2569 - " + deptName.replace(/[\\/:*?"<>|]/g, "-") + ".xlsx");
   await wb.xlsx.writeFile(file);
@@ -274,12 +274,15 @@ async function build(deptId, list) {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const cmp = (a, b) => String(a.line_name || "zz").localeCompare(String(b.line_name || "zz"), "th", { numeric: true }) || String(a.employee_id).localeCompare(String(b.employee_id), "en", { numeric: true });
-  const by = {}; D.people.forEach((p) => { (by[p.dept] = by[p.dept] || []).push(p); });
+  // หัวหน้างาน/ผู้จัดการ: HR กรอกเอง และบัญชีหน่วยงานมองไม่เห็นใบเหล่านี้ (RLS) → แยกไฟล์สำหรับ HR ไม่ใส่ในไฟล์หน่วยงาน
+  // is_head = หัวหน้า/ผจก.ตาม hr_departments (กฎเดียวกับ perf_can_see)
+  const LEAD = "_lead", LEAD_TITLE = "หัวหน้างานและผู้จัดการ (สำหรับ HR)";
+  const by = {}; D.people.forEach((p) => { const k = p.level === "supervisor" || p.level === "manager" || p.is_head ? LEAD : p.dept; (by[k] = by[k] || []).push(p); });
   const report = [];
   for (const [dep, list] of Object.entries(by)) {
     list.sort(cmp);
-    const { file, metas } = await build(dep, list);
-    report.push({ dept: dep, name: list[0].dept_name, n: list.length, items: metas.reduce((s, m) => s + m.nItems, 0), file: path.basename(file) });
+    const { file, metas } = await build(dep, list, dep === LEAD ? LEAD_TITLE : null);
+    report.push({ dept: dep, name: dep === LEAD ? LEAD_TITLE : list[0].dept_name, n: list.length, items: metas.reduce((s, m) => s + m.nItems, 0), file: path.basename(file) });
   }
   fs.writeFileSync(path.join(__dirname, "report.json"), JSON.stringify(report, null, 1));
   console.log(report.map((x) => x.name + " · " + x.n + " คน · " + x.items + " ข้อ").join("\n"));

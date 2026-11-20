@@ -108,6 +108,10 @@ const ANN_HR_PAGES = ["forms", "setup", "exclude", "deduct", "items", "reports",
 const annHrMustFill = (r) => r.fill_by === "hr";
 // ใบที่รอเราในฐานะผู้ประเมินคนที่ 2
 const annWaitMe = (r) => r.my_role === "reviewer" && r.status === "submitted";
+// รหัสพนักงานของบัญชีที่ล็อกอิน (บัญชี admin บางบัญชีผูกกับผู้บริหารที่เป็นผู้ประเมินด้วย เช่น asst@ = 110002)
+const annMyEmp = () => (window.CURRENT_USER || {}).employee_id || null;
+const annMyEval = (r) => !!annMyEmp() && r.evaluator_id === annMyEmp();
+const annMyRev = (r) => !!annMyEmp() && r.reviewer_id === annMyEmp();
 const annTodoStatus = (s) => ["pending", "draft", "returned"].includes(s);
 const annWaitStatus = (s) => s === "submitted" || s === "reviewed";
 
@@ -141,7 +145,7 @@ function AnnualEval({ ctx, page }) {
       // ตัวเลขบนแถบเมนู (งานของฉัน / ศูนย์อนุมัติ)
       const live = rs.filter((r) => r.eligible && !r.excluded);
       if (ctx && ctx.setAnnCounts) ctx.setAnnCounts({
-        todo: live.filter((r) => annTodoStatus(r.status) && (hr ? annHrMustFill(r) : r.can_eval)).length,
+        todo: live.filter((r) => annTodoStatus(r.status) && (hr ? annHrMustFill(r) || annMyEval(r) : r.can_eval)).length,
         approve: live.filter((r) => hr ? annWaitStatus(r.status) : annWaitMe(r)).length,
       });
     } catch (e) { setErr(e.message || String(e)); setRows([]); }
@@ -171,10 +175,16 @@ function AnnualEval({ ctx, page }) {
       {pg === "hub" && <AnnualSetupHub rowsAll={rowsAll} go={go} goRoute={ctx.go} />}
       {pg === "mine" && <AnnualMine rows={rows} onOpen={setFormId} preset="all" />}
       {pg === "todo" && (hr
-        ? <AnnualMine rows={rows.filter(annHrMustFill)} onOpen={setFormId} title="ใบที่ HR ต้องกรอกเอง" />
+        ? <>
+            {rows.some(annMyEval) && <AnnualMine rows={rows.filter(annMyEval)} onOpen={setFormId} title="ใบที่คุณเป็นผู้ประเมิน (คนที่ 1)" />}
+            <AnnualMine rows={rows.filter((r) => annHrMustFill(r) && !annMyEval(r))} onOpen={setFormId} title="ใบที่ HR ต้องกรอกเอง" />
+          </>
         : <AnnualMine rows={rows.filter((r) => r.can_eval)} onOpen={setFormId} title="ใบที่คุณเป็นผู้ประเมิน" />)}
       {pg === "approve" && (hr
-        ? <AnnualAllForms rows={rows} onOpen={setFormId} reload={load} preset="wait" />
+        ? <>
+            {rows.some(annMyRev) && <AnnualMine rows={rows.filter(annMyRev)} onOpen={setFormId} review title="ใบที่คุณเป็นผู้ประเมินคนที่ 2" />}
+            <AnnualAllForms rows={rows} onOpen={setFormId} reload={load} preset="wait" />
+          </>
         : <AnnualMine rows={rows.filter((r) => r.my_role === "reviewer")} onOpen={setFormId} review title="ใบที่คุณเป็นผู้ประเมินคนที่ 2" />)}
       {pg === "overview" && <AnnualOverview rows={rows} rowsAll={rowsAll} cycle={cycle} />}
       {pg === "forms" && <AnnualAllForms rows={rows} onOpen={setFormId} reload={load} />}
@@ -320,6 +330,10 @@ function AnnualForm({ id, onBack }) {
   if (!f) return <Card pad><div className="muted">กำลังโหลดใบประเมิน…</div></Card>;
   const r = f.row || {};
   const can = !!f.can_edit;
+  // บัญชี admin ที่ผูกกับพนักงาน (asst@ = เบญจมาศ, md@ = ภคกร — 20/11/2569) และเป็นผู้ประเมินคนที่ 2 ของใบนี้
+  // → ตอนใบรอคนที่ 2 ให้ทำในฐานะผู้ประเมินคนที่ 2 (อนุมัติ = ส่งต่อ HR) ไม่ใช่อนุมัติขั้น HR ข้ามไปเลย
+  const meRev = !!f.is_hr && r.status === "submitted" && !!r.reviewer_id && r.reviewer_id === annMyEmp();
+  const hrAct = !!f.is_hr && !meRev;
   // ผู้ประเมินคนที่ 2 (หรือ HR) ตรวจใบที่ส่งมา: แก้ระดับรายข้อได้ ต้องเขียนเหตุผล · คะแนนเดิมของผู้ประเมินคนที่ 1 ถูกเก็บไว้ในฐาน
   const rvMode = !!f.can_review || (!!f.is_hr && r.status === "reviewed");
   const baseRating = {}; (f.items || []).forEach((x) => { baseRating[x.item_id] = x.rating; });
@@ -377,8 +391,8 @@ function AnnualForm({ id, onBack }) {
     if (changed.length && !window.confirm("แก้คะแนน " + changed.length + " ข้อ แล้วอนุมัติ?\nคะแนนเดิมของผู้ประเมินคนที่ 1 จะถูกเก็บไว้ให้ตรวจสอบได้")) return;
     setBusy(true); setErr("");
     try {
-      if (changed.length || !f.is_hr) await annRpc("perf_review_save", { p_assignment: id, p_scores: changed.map((x) => ({ item_id: x.item_id, rating: x.rating, note: x.rnote })), p_comment: note2, p_approve: !f.is_hr });
-      if (f.is_hr) await annRpc("perf_hr_decide", { p_ids: [id], p_action: "approve", p_comment: note2 });
+      if (changed.length || !hrAct) await annRpc("perf_review_save", { p_assignment: id, p_scores: changed.map((x) => ({ item_id: x.item_id, rating: x.rating, note: x.rnote })), p_comment: note2, p_approve: !hrAct });
+      if (hrAct) await annRpc("perf_hr_decide", { p_ids: [id], p_action: "approve", p_comment: note2 });
       toast(changed.length ? "แก้ " + changed.length + " ข้อ และอนุมัติแล้ว" : "อนุมัติแล้ว", "check"); setNote2(""); await load();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
@@ -386,7 +400,7 @@ function AnnualForm({ id, onBack }) {
     if (action === "return" && !note2.trim()) { setErr("ตีกลับต้องเขียนเหตุผล"); return; }
     setBusy(true); setErr("");
     try {
-      if (f.is_hr) await annRpc("perf_hr_decide", { p_ids: [id], p_action: action, p_comment: note2 });
+      if (hrAct) await annRpc("perf_hr_decide", { p_ids: [id], p_action: action, p_comment: note2 });
       else await annRpc("perf_review", { p_assignment: id, p_action: action, p_comment: note2 });
       toast(action === "approve" ? "อนุมัติแล้ว" : action === "return" ? "ตีกลับแล้ว" : "เปิดใหม่แล้ว", "check"); setNote2(""); await load();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -521,7 +535,7 @@ function AnnualForm({ id, onBack }) {
       {ftab === "score" && f.is_hr && r.eligible && r.complete && <AnnAdjustPanel r={r} bands={cfg.bands || []} dirty={dirty} onDone={load} />}
 
       {ftab === "score" && <>
-      {rvMode && <Card pad><div style={{ fontSize: 13.5, color: "#8a5a00" }}><b>คุณเป็น{f.is_hr ? " HR (ตรวจแทนผู้ประเมินคนที่ 2)" : "ผู้ประเมินคนที่ 2"}</b> — ถ้าไม่เห็นด้วยกับข้อไหน กดระดับใหม่ได้เลยแล้วเขียนเหตุผล · คะแนนเดิมของผู้ประเมินคนที่ 1 ถูกเก็บไว้ ·
+      {rvMode && <Card pad><div style={{ fontSize: 13.5, color: "#8a5a00" }}><b>คุณเป็น{hrAct ? " HR (ตรวจแทนผู้ประเมินคนที่ 2)" : "ผู้ประเมินคนที่ 2"}</b> — ถ้าไม่เห็นด้วยกับข้อไหน กดระดับใหม่ได้เลยแล้วเขียนเหตุผล · คะแนนเดิมของผู้ประเมินคนที่ 1 ถูกเก็บไว้ ·
         หรือกด "ตีกลับให้แก้" ให้ผู้ประเมินคนที่ 1 แก้เอง {changed.length > 0 && <b> · แก้แล้ว {changed.length} ข้อ</b>}</div></Card>}
       <Card pad>
         <div className="row wrap" style={{ gap: 8, fontSize: 12.5 }}>
@@ -583,13 +597,13 @@ function AnnualForm({ id, onBack }) {
         </div>
         {(f.can_review || hrCanDecide || (f.is_hr && r.status === "approved")) && (
           <div style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 14 }}>
-            <div className="field"><label>{f.is_hr ? "ความเห็น HR" : "ความเห็นผู้ประเมินคนที่ 2"} (ตีกลับต้องใส่)</label><input className="input" value={note2} onChange={(e) => setNote2(e.target.value)} /></div>
+            <div className="field"><label>{hrAct ? "ความเห็น HR" : "ความเห็นผู้ประเมินคนที่ 2"} (ตีกลับต้องใส่)</label><input className="input" value={note2} onChange={(e) => setNote2(e.target.value)} /></div>
             <div className="row wrap" style={{ gap: 10, marginTop: 10, justifyContent: "flex-end" }}>
               {r.status === "approved"
                 ? <button className="btn btn-ghost" disabled={busy} onClick={() => review("reopen")}>ยกเลิกอนุมัติ</button>
                 : <>
                     <button className="btn btn-ghost" disabled={busy} style={{ color: "var(--red)" }} onClick={() => review("return")}><Icon name="x" size={15} />ตีกลับให้แก้</button>
-                    <button className="btn btn-pri" disabled={busy} onClick={approveReview}><Icon name="check" size={15} />{changed.length ? "บันทึกการแก้ " + changed.length + " ข้อ + อนุมัติ" : f.is_hr ? "HR อนุมัติ" : "อนุมัติ ส่งต่อ HR"}</button>
+                    <button className="btn btn-pri" disabled={busy} onClick={approveReview}><Icon name="check" size={15} />{changed.length ? "บันทึกการแก้ " + changed.length + " ข้อ + อนุมัติ" : hrAct ? "HR อนุมัติ" : "อนุมัติ ส่งต่อ HR"}</button>
                   </>}
             </div>
           </div>

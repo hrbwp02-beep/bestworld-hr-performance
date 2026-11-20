@@ -319,6 +319,10 @@ async function loadHRData() {
   const _scopeDepts = _allAccess ? [] : (Array.isArray(currentUser.dept_scope) && currentUser.dept_scope.length
     ? currentUser.dept_scope
     : (currentUser.dept ? [currentUser.dept] : []));
+  // บัญชีที่มีขอบเขตระดับส่วนงาน (app_users.unit_scope, 20/11/2569) เช่น production@ เห็นส่วนงานแกนที่สังกัดคลังสินค้า
+  // → ฐานข้อมูลกรองรายคนให้แล้ว เพิ่มหน่วยงานของคนที่เห็นเข้าไปในขอบเขต ไม่งั้นหน้าเว็บจะกรองทิ้ง
+  if (!_allAccess && Array.isArray(currentUser.unit_scope) && currentUser.unit_scope.length)
+    ALL_EMPLOYEES.forEach((e) => { if (e.dept && _scopeDepts.indexOf(e.dept) < 0) _scopeDepts.push(e.dept); });
   window.SCOPE = { all: _allAccess, depts: _scopeDepts };
   window.inScope = (deptId) => window.SCOPE.all || window.SCOPE.depts.indexOf(deptId) > -1;
   window.scopeEmployees = (list) => window.SCOPE.all ? (list || []) : (list || []).filter((e) => window.SCOPE.depts.indexOf(e.dept) > -1);

@@ -147,8 +147,12 @@ function KPIOverview({ ctx }) {
   // แนวโน้ม KPI องค์กร = ค่าเฉลี่ย Achievement จริงของทุกหน่วยงานรายเดือน (0 ถ้ายังไม่มีข้อมูล)
   const companyTrend = KPI_MONTHS.map((m, i) => {
     const vals = depts.map((d) => (deptKpiTrend(d.id)[i] || {}).v || 0).filter((v) => v > 0);
-    return { m, v: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 10) / 10 : 0 };
+    return { m, v: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 10) / 10 : null }; // null = ยังไม่มีข้อมูล (ไม่วาด)
   });
+  // ช่วงแกน Y ตามข้อมูลจริง (เดิมตายตัว 88–100 ค่าต่ำกว่า 88 เลยหลุดกรอบ)
+  const _tv = companyTrend.map((p) => p.v).filter((v) => v != null);
+  const trendMin = _tv.length ? Math.max(0, Math.floor((Math.min(..._tv) - 5) / 10) * 10) : 0;
+  const trendMax = _tv.length ? Math.max(100, Math.ceil((Math.max(..._tv) + 5) / 10) * 10) : 100;
   const subStatusPie = ["approved", "submitted", "rejected", "overdue", "draft"].map((k) => ({
     label: SUB_STATUS[k].l, v: cycleSubs.filter((s) => s.status === k).length, color: SUB_STATUS[k].c,
   })).filter((x) => x.v > 0);
@@ -201,7 +205,7 @@ function KPIOverview({ ctx }) {
       <div className="grid" style={{ gridTemplateColumns: "1.6fr 1fr" }}>
         <Card>
           <CardHead title="แนวโน้ม KPI รายเดือน" sub="ค่าเฉลี่ย Achievement ทั้งองค์กร" />
-          <div className="card-pad"><LineChart data={companyTrend} height={240} min={88} max={100} /></div>
+          <div className="card-pad">{_tv.length ? <LineChart data={companyTrend} height={240} min={trendMin} max={trendMax} /> : <div className="muted" style={{ height: 240, display: "grid", placeItems: "center" }}>ยังไม่มีผล KPI รายเดือน</div>}</div>
         </Card>
         <Card>
           <CardHead title="ติดตามรายงานล่าช้า" sub="Late Report Tracking" right={<Badge cls="b-amber" dot>{missing.length + overdue.length}</Badge>} />

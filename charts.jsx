@@ -57,9 +57,12 @@ function LineChart({ data, prev, height = 260, max = 100, min = 70 }) {
   const W = 760, padL = 36, padB = 30, padT = 16, padR = 14;
   const innerW = W - padL - padR, innerH = height - padB - padT;
   const xOf = (i) => data.length <= 1 ? padL + innerW / 2 : padL + (innerW * i) / (data.length - 1);
-  const yOf = (v) => padT + innerH * (1 - (v - min) / (max - min));
-  const path = (arr) => arr.map((d, i) => (i ? "L" : "M") + xOf(i) + " " + yOf(d.v)).join(" ");
-  const area = path(data) + ` L${xOf(data.length - 1)} ${padT + innerH} L${padL} ${padT + innerH} Z`;
+  // ค่าที่เกินช่วง min–max ถูกบีบให้อยู่ในกรอบ (เดิมเส้นทะลุกราฟ) · v = null = เดือนที่ยังไม่มีข้อมูล ไม่วาดจุด/เส้น (20/11/2569)
+  const has = (d) => d && d.v != null && !isNaN(d.v);
+  const yOf = (v) => padT + innerH * (1 - (Math.min(max, Math.max(min, v)) - min) / (max - min));
+  const path = (arr) => arr.map((d, i) => [i, d]).filter(([, d]) => has(d)).map(([i, d], k) => (k ? "L" : "M") + xOf(i) + " " + yOf(d.v)).join(" ");
+  const idx = data.map((d, i) => has(d) ? i : -1).filter((i) => i >= 0);
+  const area = idx.length ? path(data) + ` L${xOf(idx[idx.length - 1])} ${padT + innerH} L${xOf(idx[0])} ${padT + innerH} Z` : "";
   const grid = [min, (min + max) / 2, max];
   return (
     <div style={{ position: "relative", width: "100%" }}>
@@ -83,10 +86,10 @@ function LineChart({ data, prev, height = 260, max = 100, min = 70 }) {
         {data.map((d, i) => (
           <g key={i} onMouseEnter={() => setHi(i)}>
             <rect x={xOf(i) - innerW / data.length / 2} y={padT} width={innerW / data.length} height={innerH} fill="transparent" style={{ cursor: "pointer" }} />
-            <circle cx={xOf(i)} cy={yOf(d.v)} r={hi === i ? 6 : 4} fill="#fff" stroke="#2563eb" strokeWidth="2.4"
-              opacity={on ? 1 : 0} style={{ transition: "opacity .4s .6s, r .15s" }} />
+            {has(d) && <circle cx={xOf(i)} cy={yOf(d.v)} r={hi === i ? 6 : 4} fill="#fff" stroke="#2563eb" strokeWidth="2.4"
+              opacity={on ? 1 : 0} style={{ transition: "opacity .4s .6s, r .15s" }} />}
             <text x={xOf(i)} y={height - 10} textAnchor="middle" fontSize="11" fill="#5b6b86">{d.m}</text>
-            {hi === i && (
+            {hi === i && has(d) && (
               <g>
                 <rect x={xOf(i) - 26} y={yOf(d.v) - 34} width="52" height="22" rx="6" fill="#16223a" />
                 <text x={xOf(i)} y={yOf(d.v) - 19} textAnchor="middle" fontSize="12" fontWeight="600" fill="#fff" fontFamily="var(--mono)">{d.v}</text>

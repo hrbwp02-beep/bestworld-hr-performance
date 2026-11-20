@@ -181,6 +181,8 @@ function AnnualEval({ ctx, page }) {
         ? <>
             {rows.some(annMyEval) && <AnnualMine rows={rows.filter(annMyEval)} onOpen={setFormId} title="ใบที่คุณเป็นผู้ประเมิน (คนที่ 1)" />}
             <AnnualMine rows={rows.filter((r) => annHrMustFill(r) && !annMyEval(r))} onOpen={setFormId} title="ใบที่ HR ต้องกรอกเอง" />
+            {/* 20/11/2569: ใบหัวหน้างานที่มีผู้ประเมิน (เช่น ผจก.ฝ่าย) ให้ผู้ประเมินกรอกเอง — แสดงให้ HR ตามให้ลงทะเบียน (HR ยังกรอกแทนได้ถ้าจำเป็น) */}
+            {rows.some((r) => r.fill_by === "evaluator_wait") && <AnnualMine rows={rows.filter((r) => r.fill_by === "evaluator_wait")} onOpen={setFormId} title="รอผู้ประเมินลงทะเบียน (ผู้ประเมินกรอกเอง ไม่ใช่ HR)" />}
           </>
         : <AnnualMine rows={rows.filter(annCanEval)} onOpen={setFormId} title="ใบที่คุณเป็นผู้ประเมิน" />)}
       {pg === "approve" && (hr
@@ -1141,7 +1143,7 @@ function AnnDeptCheck({ rows, cycle }) {
     const { error } = await window.sb.from("perf_dept_reviews").update({ hr_done: v }).eq("cycle_id", r.cycle_id).eq("dept", r.dept);
     if (error) toast(error.message, "x"); else loadRev();
   };
-  const fillTxt = { evaluator: "ผู้ประเมินกรอกเอง", dept: "บัญชีหน่วยงานกรอก", hr: "HR กรอก" };
+  const fillTxt = { evaluator: "ผู้ประเมินกรอกเอง", evaluator_wait: "ผู้ประเมินกรอกเอง (รอลงทะเบียน)", dept: "บัญชีหน่วยงานกรอก", hr: "HR กรอก" };
   const actTxt = { insert: "เพิ่มหัวข้อ", update: "แก้หัวข้อ", delete: "ลบหัวข้อ", person_insert: "เพิ่มหัวข้อเฉพาะคน", person_update: "แก้หัวข้อเฉพาะคน", person_delete: "ลบหัวข้อเฉพาะคน" };
   const secTxt = { A: "A รายละเอียดงาน (JD)", B: "B การบริหารจัดการงานและบุคลากร" };
 

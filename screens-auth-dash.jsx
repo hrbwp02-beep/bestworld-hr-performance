@@ -15,11 +15,11 @@ function LoginScreen({ onLogin, logo }) {
   const register = async (e) => {
     e.preventDefault(); setRgErr("");
     if (!/^\d{5,8}$/.test(rg.emp.trim())) { setRgErr("กรอกรหัสพนักงาน (ตัวเลข)"); return; }
-    if (!rg.birth || !rg.hire) { setRgErr("กรอกวันเกิดและวันเริ่มงานให้ครบ"); return; }
+    if (!rg.birth) { setRgErr("กรอกวันเกิด"); return; }
     if (rg.p1.length < 8) { setRgErr("รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร"); return; }
     if (rg.p1 !== rg.p2) { setRgErr("รหัสผ่านทั้งสองช่องไม่ตรงกัน"); return; }
     setRgBusy(true);
-    const { data, error } = await window.sb.functions.invoke("perf-register", { body: { emp_id: rg.emp.trim(), birth_date: rg.birth, hire_date: rg.hire, password: rg.p1 } });
+    const { data, error } = await window.sb.functions.invoke("perf-register", { body: { emp_id: rg.emp.trim(), birth_date: rg.birth, password: rg.p1 } });
     setRgBusy(false);
     let d = data;
     if (error && error.context && error.context.json) { try { d = await error.context.json(); } catch (x) { /* ใช้ข้อความทั่วไป */ } }
@@ -127,8 +127,8 @@ function LoginScreen({ onLogin, logo }) {
           <form onSubmit={register} style={{ width: "min(420px, 100%)", background: "rgba(255,255,255,.09)", backdropFilter: "blur(22px)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 22, padding: "30px 28px", boxShadow: "0 28px 70px rgba(0,0,0,.4)", color: "#fff" }}>
             <button type="button" onClick={() => { setRegMode(false); setRgErr(""); }} style={{ background: "none", border: "none", color: "#9dc0ff", cursor: "pointer", fontSize: 13, padding: 0, marginBottom: 8 }}><Icon name="chevLeft" size={15} />กลับเข้าสู่ระบบ</button>
             <h2 style={{ margin: 0, fontSize: 21, fontWeight: 700 }}>ผู้ประเมิน: ลงทะเบียน / ตั้งรหัสผ่านใหม่</h2>
-            <p style={{ margin: "6px 0 18px", color: "rgba(255,255,255,.65)", fontSize: 13, lineHeight: 1.6 }}>สำหรับหัวหน้า/ผู้จัดการที่ HR ตั้งเป็นผู้ประเมินในสายการประเมิน · ยืนยันตัวตนด้วยวันเกิดและวันเริ่มงานตามทะเบียนพนักงาน · ลืมรหัสผ่านก็ใช้หน้านี้</p>
-            {[["emp", "รหัสพนักงาน", "text", "เช่น 180008"], ["birth", "วันเกิด", "date"], ["hire", "วันเริ่มงาน", "date"], ["p1", "ตั้งรหัสผ่าน (อย่างน้อย 8 ตัว)", "password"], ["p2", "ยืนยันรหัสผ่าน", "password"]].map(([k, l, t, ph]) => (
+            <p style={{ margin: "6px 0 18px", color: "rgba(255,255,255,.65)", fontSize: 13, lineHeight: 1.6 }}>สำหรับหัวหน้า/ผู้จัดการที่ HR ตั้งเป็นผู้ประเมินในสายการประเมิน · ยืนยันตัวตนด้วยรหัสพนักงานและวันเกิดตามทะเบียนพนักงาน · ลืมรหัสผ่านก็ใช้หน้านี้</p>
+            {[["emp", "รหัสพนักงาน", "text", "เช่น 180008"], ["birth", "วันเกิด", "date"], ["p1", "ตั้งรหัสผ่าน (อย่างน้อย 8 ตัว)", "password"], ["p2", "ยืนยันรหัสผ่าน", "password"]].map(([k, l, t, ph]) => (
               <div key={k} className="field" style={{ marginBottom: 12 }}>
                 <label style={{ color: "rgba(255,255,255,.82)" }}>{l}</label>
                 <input className="input" type={t} inputMode={k === "emp" ? "numeric" : undefined} placeholder={ph} value={rg[k]} onChange={(e) => setRg({ ...rg, [k]: e.target.value })} style={{ ...glassInput, paddingLeft: 13 }} />

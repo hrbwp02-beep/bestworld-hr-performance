@@ -319,6 +319,12 @@ function App() {
         {mobileOpen && <div className="scrim-side" onClick={() => setMobileOpen(false)} />}
         {/* ===== เมนูซ้าย: โปรไฟล์ + เมนูแบบกลุ่ม ===== */}
         <aside className={"hcm-side" + (mobileOpen ? " open" : "") + (collapsed ? " mini" : "")}>
+          {/* ตอนย่อเมนู ปุ่มเดิมถูกซ่อนไปกับโปรไฟล์ → แสดงปุ่มขยายแยกไว้บนสุด */}
+          {collapsed && (
+            <button className="hcm-expand-btn" aria-label="ขยายเมนู" title="ขยายเมนู" onClick={() => setCollapsed(false)}>
+              <Icon name="chevRight" size={18} stroke={2.2} />
+            </button>
+          )}
           <div className="hcm-prof">
             <div className="hcm-prof-av" onClick={openMyProfile}><Avatar name={cuName} initials={cuInitials} color="#2f6db5" size={64} /></div>
             <div className="hcm-prof-r">
@@ -353,7 +359,7 @@ function App() {
           <nav className="hcm-menu">
             {menu.map((m) => m.children ? (
               <div key={m.id} className={"hcm-grp" + (openGroups[m.id] || curGroup === m ? " open" : "")}>
-                <button className={"hcm-mi" + (curGroup === m ? " in" : "")} onClick={() => toggleGroup(m.id)} title={m.label}>
+                <button className={"hcm-mi" + (curGroup === m ? " in" : "")} onClick={() => { if (collapsed) { setCollapsed(false); if (!openGroups[m.id]) toggleGroup(m.id); } else toggleGroup(m.id); }} title={m.label}>
                   <Icon name={m.icon} size={19} stroke={1.9} /><span className="l">{m.label}</span><Icon name="chevRight" size={15} />
                 </button>
                 {(openGroups[m.id] || curGroup === m) && !collapsed && (

@@ -36,7 +36,7 @@ async function annRpc(fn, args) {
   if (error) throw new Error(error.message);
   return data;
 }
-function annIsHR() { const r = (window.CURRENT_USER || {}).role; return r === "admin" || r === "hr"; }
+function annIsHR() { if (window.EVAL_MODE) return false; const r = (window.CURRENT_USER || {}).role; return r === "admin" || r === "hr"; }
 function annFmt(n, d) { if (n == null || n === "") return "—"; const v = Number(n); return Number.isInteger(v) && !d ? String(v) : v.toFixed(d == null ? 1 : d); }
 function annDate(s) { if (!s) return "—"; const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return d + "/" + m + "/" + (y + 543); }
 
@@ -107,7 +107,9 @@ const ANN_HR_PAGES = ["forms", "setup", "exclude", "deduct", "items", "reports",
 // HR ต้องกรอกเอง = ไม่มีผู้ประเมินที่ลงทะเบียน และบัญชีหน่วยงานกรอกแทนไม่ได้ (หัวหน้า/ผู้จัดการ) — ฐานข้อมูลคิดให้ใน fill_by
 const annHrMustFill = (r) => r.fill_by === "hr";
 // ใบที่รอเราในฐานะผู้ประเมินคนที่ 2
-const annWaitMe = (r) => r.my_role === "reviewer" && r.status === "submitted";
+const annWaitMe = (r) => (r.my_role === "reviewer" || (window.EVAL_MODE && annMyRev(r))) && r.status === "submitted";
+// ใบที่บัญชีนี้ให้คะแนนเองได้ · โหมดผู้ประเมินของผู้บริหาร (EVAL_MODE) = เฉพาะใบที่ตนเป็นผู้ประเมินคนที่ 1 (ฐานให้ can_eval ทุกใบเพราะเป็น admin)
+const annCanEval = (r) => window.EVAL_MODE ? annMyEval(r) : r.can_eval;
 // รหัสพนักงานของบัญชีที่ล็อกอิน (บัญชี admin บางบัญชีผูกกับผู้บริหารที่เป็นผู้ประเมินด้วย เช่น asst@ = 110002)
 const annMyEmp = () => (window.CURRENT_USER || {}).employee_id || null;
 const annMyEval = (r) => !!annMyEmp() && r.evaluator_id === annMyEmp();
@@ -145,7 +147,7 @@ function AnnualEval({ ctx, page }) {
       // ตัวเลขบนแถบเมนู (งานของฉัน / ศูนย์อนุมัติ)
       const live = rs.filter((r) => r.eligible && !r.excluded);
       if (ctx && ctx.setAnnCounts) ctx.setAnnCounts({
-        todo: live.filter((r) => annTodoStatus(r.status) && (hr ? annHrMustFill(r) || annMyEval(r) : r.can_eval)).length,
+        todo: live.filter((r) => annTodoStatus(r.status) && (hr ? annHrMustFill(r) || annMyEval(r) : annCanEval(r))).length,
         approve: live.filter((r) => hr ? annWaitStatus(r.status) : annWaitMe(r)).length,
       });
     } catch (e) { setErr(e.message || String(e)); setRows([]); }
@@ -161,7 +163,8 @@ function AnnualEval({ ctx, page }) {
   if (!cycle) return <Card pad><div className="muted">ยังไม่มีรอบประเมิน</div></Card>;
 
   // คนที่ติ๊ก "ไม่ต้องประเมิน" ไม่อยู่ในรายการ/สรุปผล/รายงานใดๆ ยกเว้นหน้ารายชื่อ (ที่ใช้ติ๊กคืน)
-  const rows = rowsAll.filter((r) => !r.excluded);
+  // โหมดผู้ประเมินของผู้บริหาร: เห็นเฉพาะใบที่ตนเป็นผู้ประเมินคนที่ 1 หรือ 2 (เหมือนผู้ประเมินคนอื่น)
+  const rows = rowsAll.filter((r) => !r.excluded && (!window.EVAL_MODE || annMyEval(r) || annMyRev(r)));
   const go = (p) => ctx.go("ann:" + p);
   const banner = !["home", "flow", "hub"].includes(pg);
   const pickCycle = (id) => { setCycleId(id); setRows(null); load(id); };
@@ -179,13 +182,13 @@ function AnnualEval({ ctx, page }) {
             {rows.some(annMyEval) && <AnnualMine rows={rows.filter(annMyEval)} onOpen={setFormId} title="ใบที่คุณเป็นผู้ประเมิน (คนที่ 1)" />}
             <AnnualMine rows={rows.filter((r) => annHrMustFill(r) && !annMyEval(r))} onOpen={setFormId} title="ใบที่ HR ต้องกรอกเอง" />
           </>
-        : <AnnualMine rows={rows.filter((r) => r.can_eval)} onOpen={setFormId} title="ใบที่คุณเป็นผู้ประเมิน" />)}
+        : <AnnualMine rows={rows.filter(annCanEval)} onOpen={setFormId} title="ใบที่คุณเป็นผู้ประเมิน" />)}
       {pg === "approve" && (hr
         ? <>
             {rows.some(annMyRev) && <AnnualMine rows={rows.filter(annMyRev)} onOpen={setFormId} review title="ใบที่คุณเป็นผู้ประเมินคนที่ 2" />}
             <AnnualAllForms rows={rows} onOpen={setFormId} reload={load} preset="wait" />
           </>
-        : <AnnualMine rows={rows.filter((r) => r.my_role === "reviewer")} onOpen={setFormId} review title="ใบที่คุณเป็นผู้ประเมินคนที่ 2" />)}
+        : <AnnualMine rows={rows.filter((r) => r.my_role === "reviewer" || (window.EVAL_MODE && annMyRev(r)))} onOpen={setFormId} review title="ใบที่คุณเป็นผู้ประเมินคนที่ 2" />)}
       {pg === "overview" && <AnnualOverview rows={rows} rowsAll={rowsAll} cycle={cycle} />}
       {pg === "forms" && <AnnualAllForms rows={rows} onOpen={setFormId} reload={load} />}
       {pg === "calib" && <AnnualCalib rows={rows} cycle={cycle} onOpen={setFormId} />}
@@ -329,13 +332,15 @@ function AnnualForm({ id, onBack }) {
   if (err && !f) return <Card pad><button className="btn btn-ghost btn-sm" onClick={onBack}><Icon name="chevLeft" size={15} />กลับ</button><div style={{ color: "var(--red)", marginTop: 12 }}>{err}</div></Card>;
   if (!f) return <Card pad><div className="muted">กำลังโหลดใบประเมิน…</div></Card>;
   const r = f.row || {};
-  const can = !!f.can_edit;
+  // โหมดผู้ประเมิน (ผู้บริหาร): กรอกได้เฉพาะใบที่ตนเป็นคนที่ 1 และเฉพาะช่วงเปิดรับ เหมือนผู้ประเมินคนอื่น (ฐานยอมให้ admin เสมอ)
+  const can = !!f.can_edit && (!window.EVAL_MODE || (annMyEval(r) && !!(f.cycle || {}).is_open));
   // บัญชี admin ที่ผูกกับพนักงาน (asst@ = เบญจมาศ, md@ = ภคกร — 20/11/2569) และเป็นผู้ประเมินคนที่ 2 ของใบนี้
   // → ตอนใบรอคนที่ 2 ให้ทำในฐานะผู้ประเมินคนที่ 2 (อนุมัติ = ส่งต่อ HR) ไม่ใช่อนุมัติขั้น HR ข้ามไปเลย
+  const isHrUI = !!f.is_hr && !window.EVAL_MODE; // โหมดผู้ประเมิน: ซ่อนปุ่ม/แผงของ HR
   const meRev = !!f.is_hr && r.status === "submitted" && !!r.reviewer_id && r.reviewer_id === annMyEmp();
-  const hrAct = !!f.is_hr && !meRev;
+  const hrAct = isHrUI && !meRev;
   // ผู้ประเมินคนที่ 2 (หรือ HR) ตรวจใบที่ส่งมา: แก้ระดับรายข้อได้ ต้องเขียนเหตุผล · คะแนนเดิมของผู้ประเมินคนที่ 1 ถูกเก็บไว้ในฐาน
-  const rvMode = !!f.can_review || (!!f.is_hr && r.status === "reviewed");
+  const rvMode = !!f.can_review || meRev || (isHrUI && r.status === "reviewed");
   const baseRating = {}; (f.items || []).forEach((x) => { baseRating[x.item_id] = x.rating; });
   const changed = rvMode ? items.filter((x) => x.rating !== baseRating[x.item_id]) : [];
   const cfg = (f.cycle && f.cycle.config) || {};
@@ -410,7 +415,7 @@ function AnnualForm({ id, onBack }) {
     ["A", ANN_SECTION.A], ["B", lead ? ANN_SECTION.B_lead : ANN_SECTION.B_skill], ["C", ANN_SECTION.C],
   ].map(([k, label]) => [k, label, items.filter((x) => x.section === k)]).filter((g) => g[2].length);
   const w = (cfg.weights || {})[r.level] || {};
-  const hrCanDecide = f.is_hr && ["submitted", "reviewed"].includes(r.status);
+  const hrCanDecide = (isHrUI || meRev) && ["submitted", "reviewed"].includes(r.status);
   // ถ้า HR ปรับผลแล้ว (และยังไม่ได้แก้คะแนนค้างในหน้า) แสดงค่าที่ปรับ ไม่ใช่ค่าที่คิดสด
   const useAdj = r.adjusted && !dirty;
   const shownTotal = useAdj ? r.total : live.total;
@@ -532,7 +537,7 @@ function AnnualForm({ id, onBack }) {
         </Card>
       )}
 
-      {ftab === "score" && f.is_hr && r.eligible && r.complete && <AnnAdjustPanel r={r} bands={cfg.bands || []} dirty={dirty} onDone={load} />}
+      {ftab === "score" && isHrUI && r.eligible && r.complete && <AnnAdjustPanel r={r} bands={cfg.bands || []} dirty={dirty} onDone={load} />}
 
       {ftab === "score" && <>
       {rvMode && <Card pad><div style={{ fontSize: 13.5, color: "#8a5a00" }}><b>คุณเป็น{hrAct ? " HR (ตรวจแทนผู้ประเมินคนที่ 2)" : "ผู้ประเมินคนที่ 2"}</b> — ถ้าไม่เห็นด้วยกับข้อไหน กดระดับใหม่ได้เลยแล้วเขียนเหตุผล · คะแนนเดิมของผู้ประเมินคนที่ 1 ถูกเก็บไว้ ·
@@ -593,9 +598,9 @@ function AnnualForm({ id, onBack }) {
           {can && <button className="btn btn-ghost" disabled={busy} onClick={() => save(false)}><Icon name="check" size={15} />บันทึก</button>}
           {can && <button className="btn btn-pri" disabled={busy} onClick={submit}><Icon name="checkCircle" size={15} />ส่งใบประเมิน</button>}
           {/* ผู้ประเมินดึงใบที่ส่งแล้ว (ยังไม่อนุมัติ) กลับมาแก้เองได้ — HR ใช้ปุ่มตีกลับแทน */}
-          {!f.is_hr && r.can_eval && ["submitted", "reviewed"].includes(r.status) && <button className="btn btn-ghost" disabled={busy} onClick={recall}><Icon name="refresh" size={15} />ดึงกลับมาแก้ไข</button>}
+          {!isHrUI && annCanEval(r) && ["submitted", "reviewed"].includes(r.status) && <button className="btn btn-ghost" disabled={busy} onClick={recall}><Icon name="refresh" size={15} />ดึงกลับมาแก้ไข</button>}
         </div>
-        {(f.can_review || hrCanDecide || (f.is_hr && r.status === "approved")) && (
+        {(f.can_review || hrCanDecide || (isHrUI && r.status === "approved")) && (
           <div style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 14 }}>
             <div className="field"><label>{hrAct ? "ความเห็น HR" : "ความเห็นผู้ประเมินคนที่ 2"} (ตีกลับต้องใส่)</label><input className="input" value={note2} onChange={(e) => setNote2(e.target.value)} /></div>
             <div className="row wrap" style={{ gap: 10, marginTop: 10, justifyContent: "flex-end" }}>
@@ -1778,7 +1783,7 @@ function AnnualHome({ rows, cycle, onOpen, go, cyc }) {
   const avgAtt = avg((r) => Number(r.attendance_points || 0));
   const avgWarn = avg((r) => Number(r.warning_points || 0));
   const g = avgTotal == null ? null : window.bandOf(avgTotal);
-  const todo = el.filter((r) => annTodoStatus(r.status) && (hr ? annHrMustFill(r) : r.can_eval));
+  const todo = el.filter((r) => annTodoStatus(r.status) && (hr ? annHrMustFill(r) : annCanEval(r)));
   const wait = el.filter((r) => hr ? annWaitStatus(r.status) : annWaitMe(r));
   const docs = (hr || wait.length ? [...wait, ...todo] : [...todo.filter((r) => r.status === "returned"), ...todo.filter((r) => r.status !== "returned")]).slice(0, 8);
   const scope = hr ? "ทั้งองค์กร" : ([...new Set(el.map((r) => r.dept_name))].join(", ") || "หน่วยงานของคุณ");

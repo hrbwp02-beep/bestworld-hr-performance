@@ -223,9 +223,16 @@ function App() {
   const cuName = cu.name || "ผู้ใช้งาน";
   const cuInitials = (cuName.trim()[0] || "U");
   // จำกัดสิทธิ์เข้าหน้า: ถ้าหน้าปัจจุบันไม่ได้รับอนุญาต ให้ตกกลับไปหน้าภาพรวม
-  const routeAllowed = (r) => r === "settings" ? canSeeSettings(cu.role) : canSeePage(cu.role, r);
+  // โหมดผู้ประเมินของผู้บริหาร (20/11/2569): บัญชี admin/hr ที่ผูกกับพนักงาน (asst@ = เบญจมาศ, md@ = ภคกร) เข้ามาเห็นหน้าจอแบบผู้ประเมินคนอื่น
+  // เป็นค่าเริ่มต้น · กด "มุมมองผู้บริหาร" บนแถบบนเพื่อกลับไปเห็นทั้งองค์กร (สิทธิ์ admin ในฐานไม่เปลี่ยน) · จำค่าไว้ในเครื่อง (localStorage)
+  const evalCapable = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id;
+  let evalPref = "eval"; try { evalPref = localStorage.getItem("bwp_eval_mode") || "eval"; } catch (e) {}
+  window.EVAL_MODE = evalCapable && evalPref === "eval";
+  const switchMode = () => { try { localStorage.setItem("bwp_eval_mode", window.EVAL_MODE ? "exec" : "eval"); } catch (e) {} window.location.reload(); };
+  const EVAL_ROUTES = ["ann:home", "ann:todo", "ann:approve", "ann:flow", "profile"];
+  const routeAllowed = (r) => window.EVAL_MODE ? EVAL_ROUTES.includes(r) : r === "settings" ? canSeeSettings(cu.role) : canSeePage(cu.role, r);
   const effRoute = routeAllowed(route) ? route : "ann:home";
-  const isHR = canSeeSettings(cu.role);
+  const isHR = canSeeSettings(cu.role) && !window.EVAL_MODE;
   // หาพนักงานที่ตรงกับบัญชีผู้ใช้: ใช้ employee_id ที่ผูกไว้ก่อน แล้วค่อย fallback เทียบชื่อ
   const _normName = (s) => (s || "").replace(/^(นาย|นางสาว|นาง|คุณ|น\.ส\.)\s*/, "").replace(/\s+/g, "").toLowerCase();
   const myEmp = (cu.employee_id && (window.EMPLOYEES || []).find((e) => e.id === cu.employee_id))
@@ -237,7 +244,7 @@ function App() {
   // บัญชีผู้ประเมินรายบุคคล (ลงทะเบียนเอง <รหัส>@staff.bwp.co.th) — เมนูเหลือเท่าที่ต้องใช้ ไม่ให้หลง (16/11/2569)
   const isPersonalEval = /@staff\.bwp\.co\.th$/i.test(cu.email || "")
     || (cu.role === "supervisor" && !cu.dept && !(Array.isArray(cu.dept_scope) && cu.dept_scope.length) && !!cu.employee_id);
-  const menu = isPersonalEval
+  const menu = isPersonalEval || window.EVAL_MODE
     ? [{ id: "ann:home", label: "หน้าแรก", icon: "home" },
        { id: "ann:todo", label: "ใบที่ต้องประเมิน", icon: "list", badge: "todo" },
        { id: "ann:approve", label: "ใบที่รอฉันตรวจ/อนุมัติ", icon: "checkCircle", badge: "approve" },
@@ -283,6 +290,11 @@ function App() {
               <span className="i"><Icon name={ic} size={22} stroke={1.8} />{badge(k)}</span><span className="l">{l}</span>
             </button>
           ))}
+          {evalCapable && (
+            <button className="hcm-tn" title={window.EVAL_MODE ? "กลับไปดูทั้งองค์กร (เมนูผู้บริหาร/HR ครบ)" : "ดูเฉพาะใบที่คุณเป็นผู้ประเมิน"} onClick={switchMode}>
+              <span className="i"><Icon name={window.EVAL_MODE ? "settings" : "list"} size={22} stroke={1.8} /></span><span className="l">{window.EVAL_MODE ? "มุมมองผู้บริหาร" : "มุมมองผู้ประเมิน"}</span>
+            </button>
+          )}
           <button className="hcm-tn" onClick={() => { if (window.confirm("ออกจากระบบ?")) window.sb.auth.signOut(); }}>
             <span className="i"><Icon name="logout" size={22} stroke={1.8} /></span><span className="l">ออกจากระบบ</span>
           </button>

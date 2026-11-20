@@ -1,4 +1,4 @@
-// สร้างแบบประเมินสำรอง (Excel) แยกไฟล์ต่อหน่วยงาน จาก data.json (ดึงจากฐาน perf_* รอบ 2569)
+// สร้างแบบประเมินสำรอง (Excel) แยกไฟล์ต่อกลุ่มบัญชีหน่วยงาน จาก data.json (ดึงจากฐาน perf_* รอบ 2569)
 // สูตรคะแนนเลียนแบบ perf_results(): ระดับเฉลี่ยถ่วงน้ำหนักต่อส่วน → % (ระดับ 3 = 70) → ผลงาน 90 ตามน้ำหนักส่วน + มาทำงาน 10 − ใบเตือน
 // ใช้: node gen.js <โฟลเดอร์ปลายทาง>
 const fs = require("fs");
@@ -182,12 +182,12 @@ function criteriaSheet(wb) {
   ws.protect("", { selectLockedCells: true, selectUnlockedCells: true });
 }
 
-function guideSheet(wb, deptName, n) {
+function guideSheet(wb, deptName, n, accounts) {
   const ws = wb.addWorksheet("วิธีใช้", { views: [{ showGridLines: false }] });
   ws.columns = [{ width: 4 }, { width: 30 }, { width: 70 }];
   const T = (r, t, o) => { ws.mergeCells(`B${r}:C${r}`); const c = ws.getCell(`B${r}`); c.value = t; c.font = f(o || {}); c.alignment = { wrapText: true, vertical: "top" }; };
   T(1, "แบบประเมินผลการปฏิบัติงานประจำปี 2569 — ฉบับสำรอง Excel", { size: 15, bold: true, color: { argb: C.navy } });
-  T(2, "หน่วยงาน: " + deptName + " · " + n + " คน · ข้อมูลจากระบบ ณ " + thDate(new Date().toISOString()), { color: { argb: C.note } });
+  T(2, "หน่วยงาน: " + deptName + " · " + n + " คน · ข้อมูลจากระบบ ณ " + thDate(new Date().toISOString()) + (accounts ? " · สำหรับบัญชี " + accounts : ""), { color: { argb: C.note } });
   T(4, "ไฟล์นี้ใช้เมื่อไร", { bold: true, size: 12 });
   T(5, "ใช้ประเมินแทนเมื่อระบบออนไลน์ (bwp-hr-eval.vercel.app) ใช้งานไม่ได้ หรือข้อมูลในระบบผิด หัวข้อและสูตรคิดคะแนนตรงกับระบบ ณ วันที่ส่งออก ถ้าหน่วยงานแก้หัวข้อในระบบภายหลัง HR จะส่งไฟล์ใหม่ให้");
   ws.getRow(5).height = 30;
@@ -210,8 +210,8 @@ function guideSheet(wb, deptName, n) {
   T(29, "ตัวอย่าง (ไม่ใช่ข้อมูลจริง)", { bold: true, size: 12 });
   const ex = [["ส่วน A 4 ข้อ น้ำหนัก 2,1,1,1 ให้ระดับ 4,3,3,2", "ระดับเฉลี่ย A = (2×4+3+3+2) ÷ 5 = 3.20 → 73%"],
     ["ส่วน B ระดับเฉลี่ย 3.00 · ส่วน C ระดับเฉลี่ย 3.40", "B = 70% · C = 76%"],
-    ["พนักงานปฏิบัติการ (A50 B15 C35)", "ผลงาน = 0.9 × (50×73 + 15×70 + 35×76) ÷ 100 = 66.24"],
-    ["มาสาย 2 ครั้ง (หัก 2) ไม่มีใบเตือน", "คะแนนรวม = 66.24 + 8 − 0 = 74.2 → ปัด 74 → เกรด B ตามมาตรฐาน"]];
+    ["พนักงานปฏิบัติการ (A50 B30 C20)", "ผลงาน = 0.9 × (50×73 + 30×70 + 20×76) ÷ 100 = 65.43"],
+    ["มาสาย 2 ครั้ง (หัก 2) ไม่มีใบเตือน", "คะแนนรวม = 65.43 + 8 − 0 = 73.4 → ปัด 73 → เกรด B ตามมาตรฐาน"]];
   ex.forEach(([a, b], i) => { ws.getCell(`B${30 + i}`).value = a; ws.getCell(`C${30 + i}`).value = b; ws.getCell(`B${30 + i}`).font = f(); ws.getCell(`C${30 + i}`).font = f({ color: { argb: C.navy } }); ws.getCell(`B${30 + i}`).alignment = { wrapText: true }; ws.getRow(30 + i).height = 28; });
   T(35, "ข้อควรระวัง: ไฟล์นี้มีข้อมูลประเมินของพนักงานในหน่วยงาน ห้ามส่งต่อนอกหน่วยงาน · ผลที่ใช้จริงคือผลที่ HR บันทึกเข้าระบบแล้วเท่านั้น", { bold: true, color: { argb: "FFB91C1C" } });
   ws.getRow(35).height = 30;
@@ -253,12 +253,12 @@ function summarySheet(ws, list, metas, title) {
   ws.protect("", { selectLockedCells: true, selectUnlockedCells: true, autoFilter: true, sort: true, formatColumns: true });
 }
 
-async function build(deptId, list, title) {
+async function build(deptId, list, title, accounts) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "ฝ่ายทรัพยากรบุคคล BWP"; wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
   const deptName = title || list[0].dept_name || deptId;
-  guideSheet(wb, deptName, list.length);
+  guideSheet(wb, deptName, list.length, accounts);
   // แท็บสรุปสร้างก่อน (ให้อยู่ลำดับที่ 2) แล้วเติมเนื้อหาหลังรู้ตำแหน่งเซลล์ของแต่ละใบ
   const sum = wb.addWorksheet("สรุป", { views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
     pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
@@ -276,14 +276,33 @@ async function build(deptId, list, title) {
   const cmp = (a, b) => String(a.line_name || "zz").localeCompare(String(b.line_name || "zz"), "th", { numeric: true }) || String(a.employee_id).localeCompare(String(b.employee_id), "en", { numeric: true });
   // หัวหน้างาน/ผู้จัดการ: HR กรอกเอง และบัญชีหน่วยงานมองไม่เห็นใบเหล่านี้ (RLS) → แยกไฟล์สำหรับ HR ไม่ใส่ในไฟล์หน่วยงาน
   // is_head = หัวหน้า/ผจก.ตาม hr_departments (กฎเดียวกับ perf_can_see)
-  const LEAD = "_lead", LEAD_TITLE = "หัวหน้างานและผู้จัดการ (สำหรับ HR)";
-  const by = {}; D.people.forEach((p) => { const k = p.level === "supervisor" || p.level === "manager" || p.is_head ? LEAD : p.dept; (by[k] = by[k] || []).push(p); });
+  const LEAD_TITLE = "หัวหน้างานและผู้จัดการ (สำหรับ HR)";
+  const isLead = (p) => p.level === "supervisor" || p.level === "manager" || p.is_head;
+  // 1 ไฟล์ต่อกลุ่มบัญชี ตามตาราง User → หน่วยงานที่ต้องเห็น (HR กำหนด 20/11/2569 · กฎเดียวกับ app_users.dept_scope/unit_scope) — คนเดียวอยู่ได้หลายไฟล์
+  const su = (p) => p.scope_unit || "";
+  const GROUPS = [
+    { title: "บัญชีและจัดซื้อ วิจัยและพัฒนา BSS", acc: "account@ · purchasing@", has: (p) => ["fin", "purch", "rnd"].includes(p.dept) },
+    { title: "ฝ่ายผลิตและวางแผน", acc: "production@ · planning@", has: (p) => ["prod", "plan"].includes(p.dept) || su(p) === "core" },
+    { title: "ผลิตส่วนพิมพ์และส่วนสลิท", acc: "printing@", has: (p) => ["print", "slit"].includes(su(p)) },
+    { title: "ระบบคุณภาพ", acc: "qc@", has: (p) => p.dept === "qa" },
+    { title: "ทรัพยากรบุคคล ความปลอดภัย คนขับรถ พ่อบ้านแม่บ้าน", acc: "safety@ · hrd@", has: (p) => p.dept === "hr" },
+    { title: "ซ่อมบำรุง", acc: "maintenance@", has: (p) => p.dept === "eng" },
+    { title: "วิจัยและพัฒนา", acc: "rd@", has: (p) => su(p) === "rnd" },
+    { title: "การตลาด", acc: "marketing@", has: (p) => su(p) === "mkt" },
+    { title: "ขาย", acc: "sales@", has: (p) => su(p) === "sales" },
+    { title: "คลังสินค้าและขนส่ง", acc: "warehouse@ · logistics@", has: (p) => su(p) === "wh" },
+  ];
+  const staff = D.people.filter((p) => !isLead(p)), leads = D.people.filter(isLead);
+  const orphan = staff.filter((p) => !GROUPS.some((g) => g.has(p)));
+  if (orphan.length) { console.error("ไม่มีไฟล์ไหนรับ:", orphan.map((p) => p.employee_id + " " + p.dept).join(", ")); process.exit(1); }
+  const jobs = GROUPS.map((g) => ({ title: g.title, acc: g.acc, list: staff.filter(g.has) })).filter((j) => j.list.length);
+  jobs.push({ title: LEAD_TITLE, acc: "HR เท่านั้น", list: leads });
   const report = [];
-  for (const [dep, list] of Object.entries(by)) {
-    list.sort(cmp);
-    const { file, metas } = await build(dep, list, dep === LEAD ? LEAD_TITLE : null);
-    report.push({ dept: dep, name: dep === LEAD ? LEAD_TITLE : list[0].dept_name, n: list.length, items: metas.reduce((s, m) => s + m.nItems, 0), file: path.basename(file) });
+  for (const j of jobs) {
+    j.list.sort(cmp);
+    const { file, metas } = await build(j.title, j.list, j.title, j.acc);
+    report.push({ name: j.title, acc: j.acc, n: j.list.length, items: metas.reduce((s, m) => s + m.nItems, 0), file: path.basename(file) });
   }
   fs.writeFileSync(path.join(__dirname, "report.json"), JSON.stringify(report, null, 1));
-  console.log(report.map((x) => x.name + " · " + x.n + " คน · " + x.items + " ข้อ").join("\n"));
+  console.log(report.map((x) => x.name + " (" + x.acc + ") · " + x.n + " คน · " + x.items + " ข้อ").join("\n"));
 })();

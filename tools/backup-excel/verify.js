@@ -10,7 +10,7 @@ const expect = { // จาก perf_results (ทดสอบแล้ว rollback
   "180213": { perf: 58.95, att: 8, total: 67.0, grade: "C" },
   "610168": { perf: 58.95, att: -5, total: 54.0, grade: "D" },
 };
-const files = { "120025": "หัวหน้างานและผู้จัดการ (สำหรับ HR)", "180008": "หัวหน้างานและผู้จัดการ (สำหรับ HR)", "180025": "ฝ่ายผลิต", "180213": "ทรัพยากรบุคคล", "610168": "ฝ่ายผลิต" };
+const files = { "120025": "หัวหน้างานและผู้จัดการ (สำหรับ HR)", "180008": "หัวหน้างานและผู้จัดการ (สำหรับ HR)", "180025": "ฝ่ายผลิตและวางแผน", "180213": "ทรัพยากรบุคคล ความปลอดภัย คนขับรถ พ่อบ้านแม่บ้าน", "610168": "ฝ่ายผลิตและวางแผน" };
 
 async function load(file) {
   const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(file);
@@ -69,7 +69,7 @@ async function load(file) {
     hf.destroy();
   }
   // ใบที่ยังไม่ให้คะแนน: ต้องว่าง ไม่ error
-  const sh = await load("out/แบบประเมินสำรอง 2569 - บัญชีการเงินและต้นทุน.xlsx");
+  const sh = await load("out/แบบประเมินสำรอง 2569 - บัญชีและจัดซื้อ วิจัยและพัฒนา BSS.xlsx");
   const hf = HyperFormula.buildFromSheets(sh, { licenseKey: "gpl-v3" });
   let errs = 0; for (const n of Object.keys(sh)) hf.getSheetValues(hf.getSheetId(n)).forEach((r) => r.forEach((v) => { if (v && typeof v === "object" && v.type) errs++; }));
   console.log("ไฟล์ที่ยังไม่กรอก: error", errs);

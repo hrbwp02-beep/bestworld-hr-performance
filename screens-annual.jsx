@@ -1051,9 +1051,15 @@ function AnnDeptCheck({ rows, cycle }) {
   const ownDepts = hr ? null : (Array.isArray(cu.dept_scope) && cu.dept_scope.length ? cu.dept_scope : (cu.dept ? [cu.dept] : []));
   const home = (r) => ownDepts && ownDepts.length && !ownDepts.includes(r.dept) ? ownDepts[0] : r.dept;
   const dname = (d, r) => d === r.dept ? (r.dept_name || r.dept) : (window.deptName ? window.deptName(d) : d);
-  const el = rows.filter((r) => r.eligible).map((r) => { const d = home(r); return d === r.dept ? r : { ...r, dept: d, dept_name: dname(d, r) }; });
+  // บัญชีหน่วยงาน: ใช้ perf_deptcheck_list (20/11/2569) ซึ่งรวมหัวหน้า/ผู้จัดการในขอบเขตด้วย — perf_list ซ่อนใบเหล่านี้เพราะ HR กรอก
+  // (ข้อมูลสำหรับตรวจเท่านั้น ไม่มีคะแนน) · HR หรือโหมดดูแทน (rpc ถูกกัน) ใช้ rows เดิม
+  const [dcRows, setDcRows] = useAnnS(null);
+  useAnnE(() => { if (hr) return; window.sb.rpc("perf_deptcheck_list", { p_cycle: cycle.id }).then(({ data, error }) => { if (!error && data) setDcRows(data); }); }, [cycle.id]);
+  const src = !hr && dcRows ? dcRows : rows;
+  const el = src.filter((r) => r.eligible).map((r) => { const d = home(r); return d === r.dept ? r : { ...r, dept: d, dept_name: dname(d, r) }; });
   const depts = [...new Map(el.map((r) => [r.dept, r.dept_name || r.dept])).entries()];
   const [dept, setDept] = useAnnS(depts.length === 1 ? depts[0][0] : (depts[0] || [""])[0]);
+  useAnnE(() => { if (depts.length && !depts.some((d) => d[0] === dept)) setDept(depts[0][0]); }, [depts.map((d) => d[0]).join()]);
   const [jd, setJd] = useAnnS("");
   const [items, setItems] = useAnnS(null);
   const [common, setCommon] = useAnnS([]);
@@ -1071,7 +1077,7 @@ function AnnDeptCheck({ rows, cycle }) {
   const isP = String(jd).startsWith("p:");
   const pRow = isP ? people.find((r) => "p:" + r.assignment_id === jd) : null;
   const tbl = isP ? "perf_person_items" : "perf_jd_items";
-  const byAsg = {}; rows.forEach((r) => { byAsg[r.assignment_id] = r; });
+  const byAsg = {}; src.forEach((r) => { byAsg[r.assignment_id] = r; });
   const myRev = reviews.find((x) => x.dept === dept);
 
   const loadRev = async () => {
@@ -1095,7 +1101,7 @@ function AnnDeptCheck({ rows, cycle }) {
     if (error) { toast(error.message, "x"); return; } setItems(data || []);
   };
   useAnnE(() => { loadOwn(); loadRev(); window.sb.from("perf_common_items").select("*").order("kind").order("seq").then(({ data }) => setCommon(data || [])); }, []);
-  useAnnE(() => { setJd(jds.length ? jds[0][0] : ""); loadLogs(); const r = reviews.find((x) => x.dept === dept); setSt(r ? r.status : "ok"); setNote(r && r.note || ""); }, [dept, reviews.length]);
+  useAnnE(() => { setJd(jds.length ? jds[0][0] : ""); loadLogs(); const r = reviews.find((x) => x.dept === dept); setSt(r ? r.status : "ok"); setNote(r && r.note || ""); }, [dept, reviews.length, dcRows]);
   useAnnE(() => { loadItems(jd); }, [jd]);
 
   const after = () => { loadItems(jd); loadLogs(); };

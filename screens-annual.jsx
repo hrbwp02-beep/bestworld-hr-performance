@@ -1045,7 +1045,13 @@ function AnnDeptCheck({ rows, cycle }) {
   const until = (cycle.config || {}).dept_item_edit_until || null;
   const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
   const open = hr || (until && today <= until);
-  const el = rows.filter((r) => r.eligible);
+  // คนที่บัญชีเห็นผ่านขอบเขตส่วนงาน (unit_scope) แต่สังกัดหน่วยงานนอก dept_scope ของบัญชี (เช่น ส่วนงานแกนสังกัดคลัง → production@)
+  // ให้อยู่ใต้หน่วยงานหลักของบัญชี — ยืนยันข้อมูลได้ (perf_dept_review_submit เช็ก in_my_scope ของหน่วยงานหลัก) และไม่ทับผลตรวจของคลัง
+  const cu = window.CURRENT_USER || {};
+  const ownDepts = hr ? null : (Array.isArray(cu.dept_scope) && cu.dept_scope.length ? cu.dept_scope : (cu.dept ? [cu.dept] : []));
+  const home = (r) => ownDepts && ownDepts.length && !ownDepts.includes(r.dept) ? ownDepts[0] : r.dept;
+  const dname = (d, r) => d === r.dept ? (r.dept_name || r.dept) : (window.deptName ? window.deptName(d) : d);
+  const el = rows.filter((r) => r.eligible).map((r) => { const d = home(r); return d === r.dept ? r : { ...r, dept: d, dept_name: dname(d, r) }; });
   const depts = [...new Map(el.map((r) => [r.dept, r.dept_name || r.dept])).entries()];
   const [dept, setDept] = useAnnS(depts.length === 1 ? depts[0][0] : (depts[0] || [""])[0]);
   const [jd, setJd] = useAnnS("");

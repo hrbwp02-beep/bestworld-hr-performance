@@ -341,9 +341,10 @@ function App() {
             {notifOpen && (
               <>
                 <div style={{ position: "fixed", inset: 0, zIndex: 49 }} onClick={() => setNotifOpen(false)} />
-                <div className="card" style={{ position: "absolute", left: 12, top: 96, width: 320, zIndex: 50, boxShadow: "var(--shadow-lg)", overflow: "hidden" }}>
+                {/* position fixed: ไม่ให้ถูกแถบเมนูซ้าย (กว้าง 262px, overflow) ตัดข้อความขาด */}
+                <div className="card" style={{ position: "fixed", left: 12, top: 164, width: "min(380px, calc(100vw - 24px))", zIndex: 50, boxShadow: "var(--shadow-lg)", overflow: "hidden" }}>
                   <div className="card-head" style={{ padding: "12px 16px" }}><h3 style={{ fontSize: 14 }}>การแจ้งเตือน</h3><div className="spacer" /><span className="muted" style={{ fontSize: 12 }}>{NOTIFS.length} ใหม่</span></div>
-                  <div style={{ maxHeight: 340, overflowY: "auto" }}>
+                  <div style={{ maxHeight: "min(420px, calc(100vh - 260px))", overflowY: "auto", overflowWrap: "anywhere" }}>
                     {NOTIFS.map((n) => (
                       <div key={n.id} style={{ padding: "10px 16px", borderBottom: "1px solid var(--border-2)" }}>
                         <div style={{ fontWeight: 600, fontSize: 13 }}>{n.title}</div><div className="muted" style={{ fontSize: 12 }}>{n.body}</div><div className="muted-3" style={{ fontSize: 11 }}>{n.time}</div>

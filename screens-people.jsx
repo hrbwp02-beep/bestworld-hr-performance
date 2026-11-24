@@ -1083,6 +1083,11 @@ function HRPyramid({ rows }) {
   );
 }
 
+// ตำแหน่งตามโครงสร้างที่มีอัตรา ≥ 1 — จากไฟล์ "ORG BWP ผังองค์กรตาม JD Rev.01 09-11-2569 v5.xlsm" ชีต โครงสร้างตาม JD (HR แก้ล่าสุด 11/11/2569)
+// [หน่วยงาน, ตำแหน่ง, ระดับในไฟล์ 2=ผจก. 4=หัวหน้าแผนก 5=หัวหน้าส่วน 6=เจ้าหน้าที่/ช่าง 7=พนักงาน] · ตำแหน่งที่ไม่มีคนเลย → กล่อง "ว่าง" (HR สั่ง 24/11/2569)
+// ถ้า HR เปลี่ยนโครงสร้าง/อัตราในไฟล์ ต้องแก้รายการนี้ตาม
+const ORG_SLOTS = [["hr","ผู้จัดการฝ่ายทรัพยากรบุคคลและธุรการ",2],["hr","หัวหน้าแผนกบุคคล",4],["hr","เจ้าหน้าที่สรรหา",6],["hr","เจ้าหน้าที่จัดทำ Time Attendance & General",6],["hr","เจ้าหน้าที่อบรม",6],["hr","เจ้าหน้าที่จัดส่งเอกสาร",6],["hr","พนักงานขับรถผู้บริหาร",7],["hr","แม่บ้าน",7],["hr","พ่อบ้าน",7],["hr","เจ้าหน้าที่ จป.วิชาชีพ",6],["hr","ผู้ช่วยเจ้าหน้าที่ จป.วิชาชีพ",7],["sales","หัวหน้าแผนกขาย",4],["sales","เจ้าหน้าที่ฝ่ายขาย (Sale)",6],["sales","เจ้าหน้าที่ธุรการฝ่ายขาย",6],["sales","หัวหน้าแผนกการตลาด",4],["sales","เจ้าหน้าที่ฝ่ายการตลาด",6],["sales","เจ้าหน้าที่สารสนเทศ (IT)",6],["purch","ผู้จัดการฝ่ายจัดซื้อ",2],["purch","เจ้าหน้าที่ฝ่ายจัดซื้อ",6],["fin","ผู้จัดการฝ่ายบัญชีการเงินและต้นทุน",2],["fin","เจ้าหน้าที่บัญชีเจ้าหนี้และการเงิน",6],["fin","เจ้าหน้าที่บัญชีลูกหนี้และการเงิน",6],["fin","เจ้าหน้าที่บัญชีต้นทุน",6],["wh","ผู้จัดการฝ่ายคลังสินค้าและขนส่ง",2],["wh","หัวหน้าแผนกคลังสินค้า",4],["wh","เจ้าหน้าที่คลังสินค้า",6],["wh","เจ้าหน้าที่ธุรการคลังสินค้า",6],["wh","พนักงานคลังสินค้า",7],["wh","หัวหน้าแผนกขนส่ง",4],["wh","เจ้าหน้าที่ธุรการขนส่ง",6],["wh","พนักงานขับรถขนส่ง",7],["wh","พนักงานติดรถขนส่ง (เด็กรถ)",7],["rnd","หัวหน้าแผนกวิจัยและพัฒนาผลิตภัณฑ์",4],["rnd","เจ้าหน้าที่วิจัยและพัฒนาผลิตภัณฑ์",6],["plan","เจ้าหน้าที่ฝ่ายวางแผนการผลิต",6],["prod","ผู้จัดการฝ่ายผลิต",2],["prod","วิศวกรการผลิต",6],["prod","หัวหน้าแผนกผลิต ส่วนงานเป่า",4],["prod","เจ้าหน้าที่ธุรการผลิต (ส่วนงานเป่า)",6],["prod","พนักงานฝ่ายผลิต ส่วนงานเป่า",7],["prod","หัวหน้าส่วนงานกรอ",5],["prod","พนักงานฝ่ายผลิต ส่วนงานกรอ",7],["prod","หัวหน้าส่วนผสมเม็ด",5],["prod","พนักงานฝ่ายผลิต ส่วนงานผสมเม็ด",7],["prod","พนักงานฝ่ายผลิต ส่วนงานโรงซีล",7],["prod","หัวหน้าแผนกผลิต ส่วนงานพิมพ์",4],["prod","เจ้าหน้าที่ธุรการผลิต (ส่วนงานพิมพ์)",6],["prod","ช่างพิมพ์",6],["prod","ผู้ช่วยช่างพิมพ์",7],["prod","ช่างสลิท",6],["qa","เจ้าหน้าที่ควบคุมเอกสาร (DCC)",6],["qa","หัวหน้าควบคุมคุณภาพ",4],["qa","เจ้าหน้าที่ตรวจสอบคุณภาพ",6],["eng","ผู้จัดการฝ่ายซ่อมบำรุง",2],["eng","หัวหน้าแผนกซ่อมบำรุง",4],["eng","ช่างซ่อมบำรุง",6]];
+
 // ผังองค์กรแบบต้นไม้ (ตำแหน่งสูงบนสุด + เส้นเชื่อม · ไม่ระบุชื่อ)
 function HROrgStructure({ employees }) {
   const LRANK = { "ผู้บริหารระดับสูง": 0, "ผู้บริหาร": 1, "ผู้จัดการ": 1, "ผู้ช่วยผู้จัดการ": 2, "หัวหน้างาน": 3, "วิศวกร": 4, "วิชาชีพ": 4, "เจ้าหน้าที่": 5, "ช่างฝีมือ": 6, "พนักงาน": 7, "ปฏิบัติการ": 7 };
@@ -1110,6 +1115,10 @@ function HROrgStructure({ employees }) {
   const depts = Object.keys(byDept).filter((id) => id !== "mgmt").map((id) => {
     const list = byDept[id]; const posMap = {};
     list.forEach((e) => { const p = e.position || "-"; (posMap[p] = posMap[p] || { position: p, level: e.level, rank: rankPos(p, e.level), n: 0 }).n++; });
+    // ตำแหน่งในโครงสร้างที่ยังไม่มีคน → กล่องว่าง
+    ORG_SLOTS.filter(([d, t]) => d === id && !posMap[t]).forEach(([, t, lv]) => {
+      posMap[t] = { position: t, rank: lv <= 2 ? 1 : lv === 3 ? 2 : lv <= 5 ? 3 : lv === 7 ? 7 : rankPos(t, /^วิศวกร/.test(t) ? "วิศวกร" : "เจ้าหน้าที่"), n: 0, vacant: true };
+    });
     const positions = Object.values(posMap).sort((a, b) => a.rank - b.rank || b.n - a.n);
     return { id, name: window.deptName(id), head: list.length, positions, minRank: positions.length ? Math.min(...positions.map((p) => p.rank)) : 9 };
   }).filter((d) => d.positions.length).sort((a, b) => dIdx(a.id) - dIdx(b.id));
@@ -1118,7 +1127,12 @@ function HROrgStructure({ employees }) {
     .filter(([t]) => depts.some((d) => d.positions.some((p) => Math.min(8, Math.max(1, p.rank)) === t)));
   const tierOf = (p) => Math.min(8, Math.max(1, p.rank));
   const CW = 168, LW = 96;
-  const Box = ({ label, sub, count, r, w }) => (
+  const Box = ({ label, sub, count, r, w, vacant }) => vacant ? (
+    <div style={{ width: w || 168, border: "1.5px dashed #94a3b8", borderRadius: 9, overflow: "hidden", background: "var(--surface)", flex: "0 0 auto" }}>
+      <div style={{ background: "#e2e8f0", color: "#475569", padding: "7px 10px", fontSize: 12, fontWeight: 700, lineHeight: 1.3, minHeight: 34, display: "flex", alignItems: "center" }}>{label}</div>
+      <div className="between" style={{ padding: "5px 10px", fontSize: 11.5 }}><span className="muted">จำนวน</span><span style={{ fontWeight: 700, color: "#b45309" }}>ว่าง</span></div>
+    </div>
+  ) : (
     <div style={{ width: w || 168, border: "1px solid var(--border)", borderRadius: 9, overflow: "hidden", background: "var(--surface)", boxShadow: "var(--shadow-sm)", flex: "0 0 auto" }}>
       <div style={{ background: col(r), color: "#fff", padding: "7px 10px", fontSize: 12, fontWeight: 700, lineHeight: 1.3, minHeight: 34, display: "flex", alignItems: "center" }}>{label}</div>
       <div className="between" style={{ padding: "5px 10px", fontSize: 11.5 }}><span className="muted">{sub || "จำนวน"}</span><span className="num" style={{ fontWeight: 700 }}>{count != null ? count : 1}{sub ? "" : " คน"}</span></div>
@@ -1174,7 +1188,7 @@ function HROrgStructure({ employees }) {
                           {/* เส้นแนวตั้งของฝ่ายลากผ่านทุกแถว */}
                           {(later || ps.length > 0) && <div style={{ position: "absolute", top: 0, bottom: later ? 0 : undefined, height: later ? undefined : 12, left: "50%", width: 2, marginLeft: -1, background: LINE, zIndex: 0 }} />}
                           <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 0", position: "relative", zIndex: 1 }}>
-                            {ps.map((p, i) => <Box key={i} label={p.position} count={p.n} r={tierOf(p)} w={CW} />)}
+                            {ps.map((p, i) => <Box key={i} label={p.position} count={p.n} r={tierOf(p)} w={CW} vacant={p.vacant} />)}
                           </div>
                         </div>
                       );

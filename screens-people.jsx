@@ -975,7 +975,8 @@ function DepartmentKPI({ ctx }) {
         <Card>
           <CardHead title="KPI หลักของหน่วยงาน" />
           <div className="card-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {KPI_ITEMS.slice(0, 5).map((k) => (
+            {!(KPI_ITEMS || []).length && <div className="muted" style={{ fontSize: 13 }}>ยังไม่มีข้อมูล KPI (ยังไม่นับคะแนนในรอบนี้)</div>}
+            {(KPI_ITEMS || []).slice(0, 5).map((k) => (
               <div key={k.id}>
                 <div className="between" style={{ marginBottom: 5 }}>
                   <span style={{ fontSize: 13 }}>{k.name}</span>

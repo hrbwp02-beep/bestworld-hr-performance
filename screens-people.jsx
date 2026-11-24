@@ -1087,6 +1087,8 @@ function HRPyramid({ rows }) {
 function HROrgStructure({ employees }) {
   const LRANK = { "ผู้บริหารระดับสูง": 0, "ผู้บริหาร": 1, "ผู้จัดการ": 1, "ผู้ช่วยผู้จัดการ": 2, "หัวหน้างาน": 3, "วิศวกร": 4, "วิชาชีพ": 4, "เจ้าหน้าที่": 5, "ช่างฝีมือ": 6, "พนักงาน": 7, "ปฏิบัติการ": 7 };
   const rankOf = (lv) => LRANK[lv] != null ? LRANK[lv] : (/ผู้จัดการ|ผจก|กรรมการ|ประธาน/.test(lv || "") ? 1 : /หัวหน้า/.test(lv || "") ? 3 : /เจ้าหน้าที่/.test(lv || "") ? 5 : 8);
+  // ระดับจากชื่อตำแหน่งก่อน (ข้อมูลระดับใน Bplus บางคนไม่ตรง เช่น พนักงานเป่า 2 คนติดระดับหัวหน้างาน) แล้วค่อยใช้ระดับ
+  const rankPos = (pos, lv) => /^ผู้จัดการ/.test(pos || "") ? 1 : /^ผู้ช่วยผู้จัดการ/.test(pos || "") ? 2 : /^หัวหน้า/.test(pos || "") ? 3 : /^พนักงาน|^แม่บ้าน|^พ่อบ้าน/.test(pos || "") ? 7 : /^ช่าง|^ผู้ช่วยช่าง/.test(pos || "") ? 6 : rankOf(lv);
   const col = (r) => r <= 0 ? "#1e3a8a" : r <= 1 ? "#15803d" : r <= 2 ? "#0d9488" : r <= 3 ? "#0891b2" : r <= 5 ? "#2563eb" : "#64748b";
   const LINE = "var(--border)";
   // หาตำแหน่งสูงสุด (root)
@@ -1096,18 +1098,26 @@ function HROrgStructure({ employees }) {
   // ===== ฝ่ายบริหาร (แกนบนสุด) =====
   const mgmt = byDept["mgmt"] || [];
   const mPos = (re) => { const e = mgmt.find((x) => re.test(x.position || "")); return e ? e.position : null; };
-  const president = mPos(/ประธาน/) || rootPos || "ประธานกรรมการบริษัท";
+  const president = mPos(/^ประธาน/) || "ประธานกรรมการบริษัท"; // ^ กันไปจับ "ที่ปรึกษาประธานบริษัท"
   const mdPos = (mgmt.find((x) => /กรรมการผู้จัดการ/.test(x.position || "") && !/ผู้ช่วย/.test(x.position || "")) || {}).position;
   const asstMd = mPos(/ผู้ช่วย.*กรรมการ/);
   const advisor = mPos(/ที่ปรึกษา/);
   const secretary = mPos(/เลขา/);
   // ===== หน่วยงานอื่น (ใต้ผู้ช่วยกรรมการ) =====
+  // ลำดับฝ่ายคงที่ (24/11/2569) · หน่วยงานที่ไม่อยู่ในลิสต์ต่อท้าย
+  const DORDER = ["prod", "plan", "wh", "eng", "qa", "rnd", "sales", "purch", "fin", "hr"];
+  const dIdx = (id) => { const i = DORDER.indexOf(id); return i < 0 ? 99 : i; };
   const depts = Object.keys(byDept).filter((id) => id !== "mgmt").map((id) => {
     const list = byDept[id]; const posMap = {};
-    list.forEach((e) => { const p = e.position || "-"; (posMap[p] = posMap[p] || { position: p, level: e.level, n: 0 }).n++; });
-    const positions = Object.values(posMap).sort((a, b) => rankOf(a.level) - rankOf(b.level) || b.n - a.n);
-    return { id, name: window.deptName(id), head: list.length, positions, minRank: positions.length ? Math.min(...positions.map((p) => rankOf(p.level))) : 9 };
-  }).filter((d) => d.positions.length).sort((a, b) => a.minRank - b.minRank);
+    list.forEach((e) => { const p = e.position || "-"; (posMap[p] = posMap[p] || { position: p, level: e.level, rank: rankPos(p, e.level), n: 0 }).n++; });
+    const positions = Object.values(posMap).sort((a, b) => a.rank - b.rank || b.n - a.n);
+    return { id, name: window.deptName(id), head: list.length, positions, minRank: positions.length ? Math.min(...positions.map((p) => p.rank)) : 9 };
+  }).filter((d) => d.positions.length).sort((a, b) => dIdx(a.id) - dIdx(b.id));
+  // แถวระดับ: ตำแหน่งระดับเดียวกันอยู่แถวเดียวกันทุกฝ่าย (ตามที่ HR กำหนดผังหลัก 06/11/2569)
+  const TIERS = [[1, "ผู้จัดการ"], [2, "ผู้ช่วยผู้จัดการ"], [3, "หัวหน้างาน"], [4, "วิศวกร / วิชาชีพ"], [5, "เจ้าหน้าที่"], [6, "ช่างฝีมือ"], [7, "ปฏิบัติการ"], [8, "อื่นๆ"]]
+    .filter(([t]) => depts.some((d) => d.positions.some((p) => Math.min(8, Math.max(1, p.rank)) === t)));
+  const tierOf = (p) => Math.min(8, Math.max(1, p.rank));
+  const CW = 168, LW = 96;
   const Box = ({ label, sub, count, r, w }) => (
     <div style={{ width: w || 168, border: "1px solid var(--border)", borderRadius: 9, overflow: "hidden", background: "var(--surface)", boxShadow: "var(--shadow-sm)", flex: "0 0 auto" }}>
       <div style={{ background: col(r), color: "#fff", padding: "7px 10px", fontSize: 12, fontWeight: 700, lineHeight: 1.3, minHeight: 34, display: "flex", alignItems: "center" }}>{label}</div>
@@ -1141,21 +1151,35 @@ function HROrgStructure({ employees }) {
               <Box label={asstMd || mdPos} r={2} sub="ผู้ช่วยกรรมการ" count={1} w={200} />
               {vline(12)}
               <div style={{ height: 2, background: LINE, alignSelf: "stretch", margin: "0 90px" }} />
-              <div style={{ display: "flex", gap: 16, alignItems: "flex-start", justifyContent: "center" }}>
+              <div style={{ display: "grid", gridTemplateColumns: LW + "px repeat(" + depts.length + ", " + CW + "px)", columnGap: 14, rowGap: 0, position: "relative" }}>
+                {/* หัวคอลัมน์: ชื่อฝ่าย */}
+                <div />
                 {depts.map((d) => (
                   <div key={d.id} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                     {vline(14)}
-                    <Box label={d.name} sub="พนักงาน" count={d.head} r={d.minRank} />
-                    {vline(10)}
-                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                      {d.positions.map((p, i) => (
-                        <React.Fragment key={i}>
-                          {i > 0 && vline(8)}
-                          <Box label={p.position} count={p.n} r={rankOf(p.level)} />
-                        </React.Fragment>
-                      ))}
-                    </div>
+                    <Box label={d.name} sub="พนักงาน" count={d.head} r={d.minRank} w={CW} />
                   </div>
+                ))}
+                {/* แถวระดับ */}
+                {TIERS.map(([t, tl], ti) => (
+                  <React.Fragment key={t}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "10px 6px 0 0", borderTop: "1px dashed var(--border)", marginTop: 0 }}>
+                      <span className="muted" style={{ fontSize: 11, fontWeight: 600, textAlign: "right" }}>{tl}</span>
+                    </div>
+                    {depts.map((d) => {
+                      const ps = d.positions.filter((p) => tierOf(p) === t);
+                      const later = d.positions.some((p) => tierOf(p) > t);
+                      return (
+                        <div key={d.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", borderTop: "1px dashed var(--border)", position: "relative" }}>
+                          {/* เส้นแนวตั้งของฝ่ายลากผ่านทุกแถว */}
+                          {(later || ps.length > 0) && <div style={{ position: "absolute", top: 0, bottom: later ? 0 : undefined, height: later ? undefined : 12, left: "50%", width: 2, marginLeft: -1, background: LINE, zIndex: 0 }} />}
+                          <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 0", position: "relative", zIndex: 1 }}>
+                            {ps.map((p, i) => <Box key={i} label={p.position} count={p.n} r={tierOf(p)} w={CW} />)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </React.Fragment>
                 ))}
               </div>
             </div>
@@ -1238,7 +1262,7 @@ function HRDataDashboard({ ctx }) {
       {sub === "org" ? (
         <Card>
           <CardHead title="โครงสร้างองค์กร (ตามตำแหน่งงาน)" sub="ผังต้นไม้ · ตำแหน่งสูงสุดอยู่บนสุด · ตัวเลข = จำนวนคนต่อตำแหน่ง (เลื่อนแนวนอนเพื่อดูทุกหน่วยงาน)" />
-          <div className="card-pad"><HROrgStructure employees={window.EMPLOYEES || []} /></div>
+          <div className="card-pad"><HROrgStructure employees={window.ORG_EMPLOYEES || window.EMPLOYEES || []} /></div>
         </Card>
       ) : (<>
 

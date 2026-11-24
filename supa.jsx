@@ -213,6 +213,8 @@ async function loadHRData() {
   // คนที่ HR ติ๊ก "ไม่ต้องประเมิน" (มีชื่อเพื่อทำเงินเดือนอย่างเดียว) ไม่นำมาวิเคราะห์ในแอปนี้
   const _WORKING = ["ACTIVE", "PROBATION", "ON_LEAVE", "SUSPENDED"];
   const EMPLOYEES = ALL_EMPLOYEES.filter((e) => _WORKING.indexOf(String(e.employment_status || "ACTIVE").toUpperCase()) > -1 && !e.perfExcluded);
+  // ผังองค์กร: ผู้บริหาร (ฝ่ายบริหาร) ติ๊ก "ไม่ต้องประเมิน" แต่ต้องอยู่ในผัง · คน "เฉพาะเงินเดือน" หน่วยงานอื่นไม่อยู่ในโครงสร้าง (HR 07/11/2569)
+  window.ORG_EMPLOYEES = ALL_EMPLOYEES.filter((e) => _WORKING.indexOf(String(e.employment_status || "ACTIVE").toUpperCase()) > -1 && (!e.perfExcluded || e.dept === "mgmt"));
   window.EMPLOYEES_ALL = ALL_EMPLOYEES;
   // เรียงทุกหน้า: หน่วยงาน → ส่วนงานย่อย → ตำแหน่งใหญ่ไปเล็ก (ต้องตั้ง DEPARTMENTS ก่อนถึงจะเรียงหน่วยงานถูก)
   window.DEPARTMENTS_ALL = departments;

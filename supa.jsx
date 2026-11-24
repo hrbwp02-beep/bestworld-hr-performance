@@ -189,6 +189,8 @@ async function loadHRData() {
   if (window.PERF_CYCLE && window.PERF_CYCLE.config && window.PERF_CYCLE.config.bands) window.PERF_BANDS = window.PERF_CYCLE.config.bands;
   const annRes = window.PERF_CYCLE ? await sb.rpc("perf_list", { p_cycle: window.PERF_CYCLE.id }) : { data: [] };
   const annByEmp = {}; (annRes.data || []).forEach((r) => { annByEmp[r.employee_id] = r; });
+  // รหัสพนักงานที่เป็นผู้ประเมินคนที่ 1/2 ในรอบนี้ — บัญชี admin ที่ผูกรหัสแต่ไม่ได้เป็นผู้ประเมิน (เช่น ceo@ ประธาน) ไม่ต้องเข้าโหมดผู้ประเมิน
+  window.PERF_EVALUATOR_IDS = {}; (annRes.data || []).forEach((r) => { if (r.evaluator_id) window.PERF_EVALUATOR_IDS[r.evaluator_id] = 1; if (r.reviewer_id) window.PERF_EVALUATOR_IDS[r.reviewer_id] = 1; });
   const _ST = { pending: "pending", draft: "progress", returned: "progress", submitted: "review", reviewed: "review", approved: "done" };
   const _p = (av) => av == null ? 0 : Math.round((70 + (Number(av) - 3) * 15) * 10) / 10;
   ALL_EMPLOYEES.forEach((e) => {

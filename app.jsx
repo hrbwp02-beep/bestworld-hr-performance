@@ -225,7 +225,7 @@ function App() {
   // จำกัดสิทธิ์เข้าหน้า: ถ้าหน้าปัจจุบันไม่ได้รับอนุญาต ให้ตกกลับไปหน้าภาพรวม
   // โหมดผู้ประเมินของผู้บริหาร (20/11/2569): บัญชี admin/hr ที่ผูกกับพนักงาน (asst@ = เบญจมาศ, md@ = ภคกร) เข้ามาเห็นหน้าจอแบบผู้ประเมินคนอื่น
   // เป็นค่าเริ่มต้น · กด "มุมมองผู้บริหาร" บนแถบบนเพื่อกลับไปเห็นทั้งองค์กร (สิทธิ์ admin ในฐานไม่เปลี่ยน) · จำค่าไว้ในเครื่อง (localStorage)
-  const evalCapable = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id;
+  const evalCapable = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id && !!(window.PERF_EVALUATOR_IDS || {})[cu.employee_id];
   let evalPref = "eval"; try { evalPref = localStorage.getItem("bwp_eval_mode") || "eval"; } catch (e) {}
   window.EVAL_MODE = evalCapable && evalPref === "eval";
   const switchMode = () => { try { localStorage.setItem("bwp_eval_mode", window.EVAL_MODE ? "exec" : "eval"); } catch (e) {} window.location.reload(); };

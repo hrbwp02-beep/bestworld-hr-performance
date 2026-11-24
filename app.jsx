@@ -230,9 +230,17 @@ function App() {
   window.EVAL_MODE = evalCapable && evalPref === "eval";
   const switchMode = () => { try { localStorage.setItem("bwp_eval_mode", window.EVAL_MODE ? "exec" : "eval"); } catch (e) {} window.location.reload(); };
   const EVAL_ROUTES = ["ann:home", "ann:todo", "ann:approve", "ann:flow", "profile"];
-  const routeAllowed = (r) => window.EVAL_MODE ? EVAL_ROUTES.includes(r) : r === "settings" ? canSeeSettings(cu.role) : canSeePage(cu.role, r);
-  const effRoute = routeAllowed(route) ? route : "ann:home";
-  const isHR = canSeeSettings(cu.role) && !window.EVAL_MODE;
+  // มุมมองผู้บริหารแบบอ่านง่าย (24/11/2569 HR สั่ง — ประธาน ceo@): บัญชี admin/hr ที่ผูกรหัสพนักงานแต่ไม่ได้เป็นผู้ประเมิน
+  // → เมนูย่อเฉพาะสรุปผล/รายงาน/ข้อมูลพนักงาน ไม่มีเมนูตั้งค่า/อนุมัติ · ปุ่ม "มุมมองเต็ม" บนแถบบนสลับได้ (localStorage bwp_exec_full)
+  const execCapable = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id && !evalCapable;
+  let execFull = false; try { execFull = localStorage.getItem("bwp_exec_full") === "1"; } catch (e) {}
+  window.EXEC_VIEW = execCapable && !execFull;
+  const switchExec = () => { try { localStorage.setItem("bwp_exec_full", window.EXEC_VIEW ? "1" : "0"); } catch (e) {} window.location.reload(); };
+  const EXEC_ROUTES = ["ann:overview", "ann:reports-dept", "ann:reports-exec", "ann:reports-annual", "ann:reports-gap", "hrdata", "employee", "profile"];
+  const homeRoute = window.EXEC_VIEW ? "ann:overview" : "ann:home";
+  const routeAllowed = (r) => window.EVAL_MODE ? EVAL_ROUTES.includes(r) : window.EXEC_VIEW ? EXEC_ROUTES.includes(r) : r === "settings" ? canSeeSettings(cu.role) : canSeePage(cu.role, r);
+  const effRoute = routeAllowed(route) ? route : homeRoute;
+  const isHR = canSeeSettings(cu.role) && !window.EVAL_MODE && !window.EXEC_VIEW;
   // หาพนักงานที่ตรงกับบัญชีผู้ใช้: ใช้ employee_id ที่ผูกไว้ก่อน แล้วค่อย fallback เทียบชื่อ
   const _normName = (s) => (s || "").replace(/^(นาย|นางสาว|นาง|คุณ|น\.ส\.)\s*/, "").replace(/\s+/g, "").toLowerCase();
   const myEmp = (cu.employee_id && (window.EMPLOYEES || []).find((e) => e.id === cu.employee_id))
@@ -244,7 +252,15 @@ function App() {
   // บัญชีผู้ประเมินรายบุคคล (ลงทะเบียนเอง <รหัส>@staff.bwp.co.th) — เมนูเหลือเท่าที่ต้องใช้ ไม่ให้หลง (16/11/2569)
   const isPersonalEval = /@staff\.bwp\.co\.th$/i.test(cu.email || "")
     || (cu.role === "supervisor" && !cu.dept && !(Array.isArray(cu.dept_scope) && cu.dept_scope.length) && !!cu.employee_id);
-  const menu = isPersonalEval || window.EVAL_MODE
+  const menu = window.EXEC_VIEW
+    ? [{ id: "ann:overview", label: "สรุปผลการประเมิน", icon: "home" },
+       { id: "ann:reports-dept", label: "ผลรายหน่วยงาน", icon: "users" },
+       { id: "ann:reports-annual", label: "ผลประเมินรายคน", icon: "list" },
+       { id: "ann:reports-gap", label: "หัวข้อที่ควรพัฒนา", icon: "trend" },
+       { id: "ann:reports-exec", label: "รายงานเสนอผู้บริหาร (Excel/PDF)", icon: "reports" },
+       { id: "hrdata", label: "แดชบอร์ดกำลังคน", icon: "users" },
+       { id: "employee", label: "รายชื่อพนักงาน", icon: "user" }]
+    : isPersonalEval || window.EVAL_MODE
     ? [{ id: "ann:home", label: "หน้าแรก", icon: "home" },
        { id: "ann:todo", label: "ใบที่ต้องประเมิน", icon: "list", badge: "todo" },
        { id: "ann:approve", label: "ใบที่รอฉันตรวจ/อนุมัติ", icon: "checkCircle", badge: "approve" },
@@ -270,7 +286,9 @@ function App() {
   const badge = (k) => k && annCounts[k] ? <span className="hcm-badge">{annCounts[k]}</span> : null;
   const toggleGroup = (id) => setOpenGroups((o) => ({ ...o, [id]: !o[id] }));
 
-  const topNav = [
+  const topNav = window.EXEC_VIEW ? [
+    ["home", "สรุปผล", "ann:overview"], ["reports", "รายงานผู้บริหาร", "ann:reports-exec"], ["lock", "เปลี่ยนรหัสผ่าน", "pw"],
+  ] : [
     ["home", "หน้าแรก", "ann:home"], ["checkCircle", "ศูนย์อนุมัติ", "ann:approve", "approve"], ["list", "งานของฉัน", "ann:todo", "todo"],
     ...(isHR ? [["settings", "ตั้งค่า", "ann:hub"]] : [["lock", "เปลี่ยนรหัสผ่าน", "pw"]]),
   ];
@@ -280,7 +298,7 @@ function App() {
       {/* ===== แถบบนสีน้ำเงิน (Home / Approve Center / Todo List / Setting / Log Out) ===== */}
       <header className="hcm-top">
         <button className="hcm-burger" aria-label="เปิดเมนู" onClick={() => setMobileOpen(!mobileOpen)}><Icon name="menu" size={22} /></button>
-        <div className="hcm-brand" onClick={() => go("ann:home")}>
+        <div className="hcm-brand" onClick={() => go(homeRoute)}>
           <span className="hcm-logo"><LogoMark fontSize={14} /></span>
           <span className="hcm-brand-t"><b>BWP <em>HR</em> Performance</b><small>Human Capital Management</small></span>
         </div>
@@ -295,11 +313,16 @@ function App() {
               <span className="i"><Icon name={window.EVAL_MODE ? "settings" : "list"} size={22} stroke={1.8} /></span><span className="l">{window.EVAL_MODE ? "มุมมองผู้บริหาร" : "มุมมองผู้ประเมิน"}</span>
             </button>
           )}
+          {execCapable && (
+            <button className="hcm-tn" title={window.EXEC_VIEW ? "แสดงเมนูครบทุกอย่าง (ตั้งค่า/อนุมัติ/รายงานทั้งหมด)" : "กลับไปมุมมองผู้บริหารแบบอ่านง่าย"} onClick={switchExec}>
+              <span className="i"><Icon name={window.EXEC_VIEW ? "settings" : "home"} size={22} stroke={1.8} /></span><span className="l">{window.EXEC_VIEW ? "มุมมองเต็ม" : "มุมมองผู้บริหาร"}</span>
+            </button>
+          )}
           <button className="hcm-tn" onClick={() => { if (window.confirm("ออกจากระบบ?")) window.sb.auth.signOut(); }}>
             <span className="i"><Icon name="logout" size={22} stroke={1.8} /></span><span className="l">ออกจากระบบ</span>
           </button>
         </nav>
-        {canViewAs && (
+        {canViewAs && !window.EXEC_VIEW && (
           <select className="hcm-viewas" title="ดูหน้าจอในมุมมองของบัญชีอื่น (ใช้ทดสอบ · อ่านอย่างเดียว)"
             value={window.VIEW_AS ? window.VIEW_AS.email : ""} onChange={(e) => window.setViewAs(e.target.value || null)}>
             <option value="">👁 มุมมอง: ตัวเอง ({realU.name || realU.email})</option>

@@ -29,6 +29,51 @@ const ANN_DEDUCT = [
   ["warn_written_2", "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 2"], ["warn_written_3", "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 3"],
   ["suspend", "พักงาน"], ["adjust", "ปรับคะแนน (ใส่ติดลบเพื่อคืนคะแนน)"],
 ];
+// สรุปเวลาทำงาน/การลาทั้งปีจากตอกบัตร — ให้ผู้ประเมินดูประกอบ (26/11/2569 HR สั่ง) · ข้อมูลจาก perf_get_form.attendance
+const ANN_LEAVE_ROWS = [
+  ["sick_days", "ลาป่วย", "วัน"], ["personal_days", "ลากิจ", "วัน"], ["annual_days", "พักผ่อนประจำปี", "วัน"],
+  ["maternity_days", "ลาคลอด", "วัน"], ["military_days", "ลาทหาร", "วัน"], ["ordination_days", "ลาบวช", "วัน"],
+  ["training_days", "ลาอบรม", "วัน"], ["sterilize_days", "ลาเพื่อทำหมัน", "วัน"], ["marriage_days", "ลาเพื่อสมรส", "วัน"],
+  ["funeral_days", "ลาเพื่องานศพ", "วัน"], ["accident_days", "อุบัติเหตุในงาน", "วัน"], ["other_days", "ลาอื่นๆ", "วัน"],
+];
+function AnnLeaveCard({ att }) {
+  const n = (v) => Number(v || 0);
+  const f = (v) => n(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  if (!att) return (
+    <Card><CardHead title="การมาทำงานและการลา" sub="ยังไม่มีข้อมูลตอกบัตรของพนักงานคนนี้ในปีประเมิน" /></Card>
+  );
+  const leaves = ANN_LEAVE_ROWS.filter(([k]) => n(att[k]) > 0);
+  const box = (label, val, unit, warn) => (
+    <div key={label} style={{ border: "1px solid var(--line, #e4e9f2)", borderRadius: 10, padding: "10px 12px" }}>
+      <div className="muted" style={{ fontSize: 12 }}>{label}</div>
+      <div style={{ fontWeight: 700, fontSize: 18, color: warn ? "var(--red, #e11d48)" : undefined }}>{val} <span className="muted" style={{ fontSize: 12, fontWeight: 500 }}>{unit}</span></div>
+    </div>
+  );
+  return (
+    <Card>
+      <CardHead title="การมาทำงานและการลา" sub={"ข้อมูลตอกบัตร " + (att.periods || "") + " · แสดงเพื่อประกอบการประเมิน (คะแนนหักดูในตารางด้านล่าง)"} />
+      <div style={{ padding: "0 20px 16px", display: "grid", gap: 14 }}>
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+          {box("วันทำงาน", f(att.work_days), "วัน")}
+          {box("ลารวม", f(att.total_leave_days), "วัน")}
+          {box("ขาดงาน", f(att.absent_days), "วัน", n(att.absent_days) > 0)}
+          {box("มาสาย", f(att.late_count), "ครั้ง · " + f(att.late_minutes) + " นาที", n(att.late_count) > 0)}
+          {box("กลับก่อน", f(att.early_count), "ครั้ง · " + f(att.early_minutes) + " นาที", n(att.early_count) > 0)}
+          {box("ไม่สแกนนิ้ว", f(att.no_scan_count), "ครั้ง", n(att.no_scan_count) > 0)}
+        </div>
+        <div className="tbl-wrap"><table className="tbl">
+          <thead><tr><th>ประเภทการลา</th><th style={{ textAlign: "right" }}>จำนวน</th></tr></thead>
+          <tbody>
+            {leaves.map(([k, l, u]) => <tr key={k}><td>{l}</td><td className="num">{f(att[k])} {u}</td></tr>)}
+            {!leaves.length && <tr><td colSpan={2} className="muted" style={{ textAlign: "center", padding: 16 }}>ไม่มีการลาในช่วงนี้</td></tr>}
+          </tbody>
+        </table></div>
+        {att.notes ? <div className="muted" style={{ fontSize: 12.5 }}>หมายเหตุจาก HR: {att.notes}</div> : null}
+      </div>
+    </Card>
+  );
+}
+
 const annDeductLabel = (k) => (ANN_DEDUCT.find((x) => x[0] === k) || [k, k])[1];
 
 async function annRpc(fn, args) {
@@ -488,7 +533,7 @@ function AnnualForm({ id, onBack }) {
         {r.status === "returned" && (r.reviewer_comment || r.hr_comment) && <div style={{ marginTop: 10, padding: "10px 13px", borderRadius: 10, background: "var(--red-soft)", color: "#be123c", fontSize: 13 }}>ถูกตีกลับ: {r.hr_comment || r.reviewer_comment}</div>}
       </Card>
 
-      <Card><div style={{ padding: "0 8px" }}><Tabs tabs={[{ id: "score", label: "ให้คะแนน" }, { id: "emp", label: "ข้อมูลพนักงาน" }, { id: "ded", label: "การมาทำงาน & ใบเตือน", count: deds.filter((d) => !d.waived).length }, { id: "log", label: "ประวัติการดำเนินการ", count: evs.length }]} active={ftab} onChange={setFtab} /></div></Card>
+      <Card><div style={{ padding: "0 8px" }}><Tabs tabs={[{ id: "score", label: "ให้คะแนน" }, { id: "emp", label: "ข้อมูลพนักงาน" }, { id: "ded", label: "การมาทำงาน การลา & ใบเตือน", count: deds.filter((d) => !d.waived).length }, { id: "log", label: "ประวัติการดำเนินการ", count: evs.length }]} active={ftab} onChange={setFtab} /></div></Card>
 
       {ftab === "emp" && (
         <Card pad>
@@ -502,6 +547,7 @@ function AnnualForm({ id, onBack }) {
         </Card>
       )}
 
+      {ftab === "ded" && <AnnLeaveCard att={f.attendance} />}
       {ftab === "ded" && (
         <Card>
           <CardHead title="รายการหักคะแนน" sub="การมาทำงานเริ่มที่ 10 แล้วหักตามรายการ · ใบเตือนหักจากคะแนนรวม · ข้อมูลจากตอกบัตรและใบเตือนใน HR Core" />

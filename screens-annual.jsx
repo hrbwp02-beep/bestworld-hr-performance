@@ -918,6 +918,98 @@ function AnnPersonPick({ emps, id, name, empty, onPick }) {
   );
 }
 
+/* ---------- HR: นำเข้าใบเตือนจากไฟล์ Excel/CSV (26/11/2569) ----------
+   ตรวจในฐานก่อน (disciplinary_import p_commit=false) → แสดงผลรายแถว → นำเข้าจริง → แนะนำให้กดดึงคะแนนหัก */
+const WARN_COLS = { "รหัสพนักงาน": "employee_id", "ชื่อ-สกุล": "name", "ชื่อ": "name", "วันที่": "date", "ประเภท": "type", "เหตุผล": "reason", "เลขที่หนังสือ": "doc_no" };
+function annWarnTemplate() {
+  const X = window.XLSX; if (!X) { toast("โหลดตัวสร้าง Excel ไม่สำเร็จ", "x"); return; }
+  const ws = X.utils.aoa_to_sheet([["รหัสพนักงาน", "ชื่อ-สกุล", "วันที่", "ประเภท", "เหตุผล", "เลขที่หนังสือ"]]);
+  ws["!cols"] = [{ wch: 14 }, { wch: 28 }, { wch: 14 }, { wch: 20 }, { wch: 48 }, { wch: 16 }];
+  const g = X.utils.aoa_to_sheet([["คอลัมน์", "วิธีกรอก"], ["รหัสพนักงาน *", "รหัส 6 หลัก เช่น 180038"], ["ชื่อ-สกุล", "ไม่บังคับ — ใช้ตรวจว่ารหัสตรงคน"],
+    ["วันที่ *", "วว/ดด/ปปปป เช่น 15/03/2569 (ตั้งช่องเป็นข้อความ)"], ["ประเภท *", "วาจา / ลายลักษณ์อักษร / พักงาน"],
+    ["เหตุผล *", "ถ้าเป็นเรื่องขาดงานให้มีคำว่า ขาดงาน"], ["เลขที่หนังสือ", "ไม่บังคับ"]]);
+  g["!cols"] = [{ wch: 16 }, { wch: 60 }];
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "ใบเตือน"); X.utils.book_append_sheet(wb, g, "วิธีกรอก");
+  X.writeFile(wb, "แบบฟอร์มนำเข้าใบเตือน.xlsx");
+}
+function AnnWarnImport({ onDone }) {
+  const [rows, setRows] = useAnnS(null);     // ข้อมูลจากไฟล์
+  const [chk, setChk] = useAnnS(null);       // ผลตรวจจากฐาน
+  const [fname, setFname] = useAnnS("");
+  const [busy, setBusy] = useAnnS(false);
+  const [done, setDone] = useAnnS(null);
+  const pad = (n) => String(n).padStart(2, "0");
+  const cell = (v) => v instanceof Date ? v.getFullYear() + "-" + pad(v.getMonth() + 1) + "-" + pad(v.getDate()) : String(v == null ? "" : v).trim();
+  const onFile = async (ev) => {
+    const file = ev.target.files && ev.target.files[0]; ev.target.value = "";
+    if (!file) return;
+    setChk(null); setDone(null); setRows(null); setFname(file.name);
+    try {
+      const X = window.XLSX;
+      const wb = /\.csv$/i.test(file.name) ? X.read(await file.text(), { type: "string", raw: true }) : X.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+      const raw = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: true });
+      const out = raw.map((r) => { const o = {}; Object.keys(r).forEach((h) => { const k = WARN_COLS[String(h).replace(/\s*\*\s*$/, "").trim()]; if (k) o[k] = cell(r[h]); }); return o; })
+        .filter((o) => Object.values(o).some((v) => v !== ""));
+      if (!out.length) { toast("ไม่พบข้อมูลในไฟล์ — ตรวจหัวตารางให้ตรงแบบฟอร์ม", "x"); return; }
+      if (!("employee_id" in out[0]) || !("date" in out[0]) || !("type" in out[0])) { toast("หัวตารางไม่ตรงแบบฟอร์ม (ต้องมี รหัสพนักงาน / วันที่ / ประเภท / เหตุผล)", "x"); return; }
+      setRows(out); setBusy(true);
+      setChk(await annRpc("disciplinary_import", { p_rows: out, p_commit: false }));
+    } catch (e) { toast("อ่านไฟล์ไม่สำเร็จ: " + e.message, "x"); } finally { setBusy(false); }
+  };
+  const commit = async () => {
+    if (!rows || !chk || !chk.ok) return;
+    if (!window.confirm("นำเข้าใบเตือน " + chk.ok + " ใบ?" + (chk.error ? "\n(แถวที่ผิด " + chk.error + " แถวจะถูกข้าม)" : ""))) return;
+    setBusy(true);
+    try { const d = await annRpc("disciplinary_import", { p_rows: rows, p_commit: true }); setDone(d); setChk(null); setRows(null); toast("นำเข้าใบเตือน " + d.ok + " ใบแล้ว", "check"); }
+    catch (e) { toast(e.message, "x"); } finally { setBusy(false); }
+  };
+  const ST = { ok: ["พร้อม", "var(--green, #16a34a)"], dup: ["ข้าม (ซ้ำ)", "#8a97ab"], error: ["ผิด", "var(--red, #e11d48)"] };
+  return (
+    <Card>
+      <CardHead title="นำเข้าใบเตือน (Excel / CSV)" sub="1 แถว = 1 ใบ · ระบบตรวจทุกแถวก่อนบันทึก · ใบที่ รหัส+วันที่+ประเภท ซ้ำกับที่มีอยู่จะถูกข้าม"
+        right={<button className="btn btn-ghost btn-sm" onClick={annWarnTemplate}><Icon name="download" size={14} />แบบฟอร์ม</button>} />
+      <div style={{ padding: "0 20px 18px", display: "grid", gap: 12 }}>
+        <div className="row wrap" style={{ gap: 10, alignItems: "center" }}>
+          <label className="btn btn-soft btn-sm" style={{ cursor: "pointer" }}><Icon name="upload" size={14} />เลือกไฟล์
+            <input type="file" accept=".xlsx,.xls,.csv" onChange={onFile} style={{ display: "none" }} /></label>
+          <span className="muted" style={{ fontSize: 12.5 }}>{busy ? "กำลังตรวจ…" : fname || "ยังไม่ได้เลือกไฟล์"}</span>
+        </div>
+        {chk && (
+          <>
+            <div className="row wrap" style={{ gap: 14, fontSize: 13.5 }}>
+              <b style={{ color: "var(--green, #16a34a)" }}>พร้อมนำเข้า {chk.ok}</b>
+              {chk.dup > 0 && <span className="muted">ข้าม (ซ้ำ) {chk.dup}</span>}
+              {chk.error > 0 && <b style={{ color: "var(--red, #e11d48)" }}>ผิด {chk.error} — แก้ในไฟล์แล้วเลือกใหม่ หรือนำเข้าเฉพาะแถวที่พร้อม</b>}
+            </div>
+            <div className="tbl-wrap" style={{ maxHeight: 360, overflow: "auto" }}><table className="tbl">
+              <thead><tr><th>แถว</th><th>พนักงาน</th><th>วันที่</th><th>ประเภท</th><th>เหตุผล</th><th>ผลตรวจ</th></tr></thead>
+              <tbody>{chk.rows.map((r) => (
+                <tr key={r.row}>
+                  <td className="num">{r.row + 1}</td>
+                  <td><b>{r.employee_id}</b><div className="muted" style={{ fontSize: 12 }}>{r.name || "—"}</div></td>
+                  <td>{r.date ? annDate(r.date) : "—"}</td><td style={{ fontSize: 13 }}>{r.type}</td>
+                  <td style={{ fontSize: 12.5, maxWidth: 260 }}>{r.reason || "—"}</td>
+                  <td style={{ fontSize: 12.5 }}><b style={{ color: ST[r.status][1] }}>{ST[r.status][0]}</b>{r.msg && <div style={{ color: r.status === "ok" ? "#b45309" : "#6b7a94" }}>{r.msg}</div>}</td>
+                </tr>))}</tbody>
+            </table></div>
+            <div className="row" style={{ gap: 10 }}>
+              <button className="btn btn-pri" disabled={busy || !chk.ok} onClick={commit}><Icon name="check" size={15} />นำเข้า {chk.ok} ใบ</button>
+              <button className="btn btn-ghost" disabled={busy} onClick={() => { setChk(null); setRows(null); setFname(""); }}>ยกเลิก</button>
+            </div>
+          </>
+        )}
+        {done && (
+          <div style={{ border: "1.5px solid #16a34a", borderRadius: 12, padding: 14, background: "#f2fbf5", fontSize: 13.5 }}>
+            <b style={{ color: "#16a34a" }}>นำเข้าใบเตือนแล้ว {done.ok} ใบ</b>{done.dup ? " · ข้ามซ้ำ " + done.dup : ""}{done.error ? " · ข้ามแถวผิด " + done.error : ""}
+            <div style={{ marginTop: 6 }}>ขั้นต่อไป: กด <b>ดึงจากตอกบัตร + ใบเตือน</b> เพื่อคิดคะแนนหักในใบประเมิน
+              <button className="btn btn-pri btn-sm" style={{ marginLeft: 10 }} onClick={() => { setDone(null); onDone(); }}><Icon name="refresh" size={14} />ดึงเลย</button></div>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 /* ---------- HR: คะแนนหักการลา/มาสาย/ขาดงาน และใบเตือน ---------- */
 function AnnualDeductions({ rows, cycle, reload }) {
   const [data, setData] = useAnnS(null);
@@ -965,6 +1057,7 @@ function AnnualDeductions({ rows, cycle, reload }) {
           <button className="btn btn-pri btn-sm" disabled={busy} onClick={sync}><Icon name="refresh" size={14} />ดึงจากตอกบัตร + ใบเตือน</button>
         </div>
       </Card>
+      <AnnWarnImport onDone={sync} />
       <Card>
         <CardHead title="เพิ่มรายการเอง" sub="สำหรับข้อมูลที่ตอกบัตรไม่มี เช่น ลาป่วยไม่มีใบรับรองแพทย์ ลาโดยไม่ได้รับอนุมัติ" />
         <div className="row wrap" style={{ gap: 10, padding: "0 20px 18px", alignItems: "flex-end" }}>

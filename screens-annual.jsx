@@ -23,7 +23,7 @@ const ANN_RATING = [
 ];
 const ANN_GRADE_COLOR = { "A+": "#15803d", A: "#16a34a", "B+": "#0d9488", B: "#0891b2", C: "#e08a00", D: "#e11d48", F: "#9f1239" };
 const ANN_DEDUCT = [
-  ["late", "มาสาย (ครั้ง)"], ["absent", "ขาดงาน (วัน)"], ["personal_over", "ลากิจเกินสิทธิ์ (เลิกใช้ 19/11/2569)"], ["sick_over", "ลาป่วยเกินสิทธิ์ (วัน)"],
+  ["late", "มาสาย (ครั้ง)"], ["absent", "ขาดงาน (วัน)"], ["no_scan", "ไม่สแกนนิ้ว เข้า/ออก (ครั้ง) — ปี 2569 แจ้งให้ทราบ ยังไม่หัก"], ["personal_over", "ลากิจเกินสิทธิ์ (เลิกใช้ 19/11/2569)"], ["sick_over", "ลาป่วยเกินสิทธิ์ (วัน)"],
   ["sick_no_cert", "ลาป่วยไม่มีใบรับรองแพทย์ (ครั้ง)"], ["unapproved", "ลาโดยไม่ได้รับอนุมัติ (ครั้ง)"], ["unpaid", "ลาไม่รับค่าจ้าง / ลากิจเกินสิทธิ์ (ครั้ง)"],
   ["warn_verbal", "หนังสือเตือนด้วยวาจา"], ["warn_written_1", "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 1"],
   ["warn_written_2", "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 2"], ["warn_written_3", "หนังสือเตือนลายลักษณ์อักษร ครั้งที่ 3"],
@@ -925,7 +925,7 @@ function AnnualDeductions({ rows, cycle, reload }) {
           <div className="field" style={{ minWidth: 220 }}><label>พนักงาน</label><select className="select" value={add.employee_id} onChange={(e) => setAdd({ ...add, employee_id: e.target.value })}>
             <option value="">— เลือก —</option>{rows.slice().sort((a, b) => a.name.localeCompare(b.name, "th")).map((r) => <option key={r.employee_id} value={r.employee_id}>{r.name} ({r.employee_id})</option>)}</select></div>
           <div className="field" style={{ minWidth: 260 }}><label>ประเภท</label><select className="select" value={add.kind} onChange={(e) => setAdd({ ...add, kind: e.target.value })}>
-            {ANN_DEDUCT.filter(([v]) => v !== "personal_over").map(([v, l]) => <option key={v} value={v}>{l}{k[v] != null ? " · หัก " + k[v] : ""}</option>)}</select></div>
+            {ANN_DEDUCT.filter(([v]) => v !== "personal_over" && v !== "no_scan").map(([v, l]) => <option key={v} value={v}>{l}{k[v] != null ? " · หัก " + k[v] : ""}</option>)}</select></div>
           <div className="field" style={{ width: 110 }}><label>{add.kind === "adjust" ? "คะแนน (+/−)" : "จำนวน"}</label><input className="input" type="number" value={add.qty} onChange={(e) => setAdd({ ...add, qty: e.target.value })} /></div>
           <div className="field" style={{ flex: 1, minWidth: 200 }}><label>หมายเหตุ</label><input className="input" value={add.note} onChange={(e) => setAdd({ ...add, note: e.target.value })} /></div>
           <button className="btn btn-soft" onClick={addRow}><Icon name="plus" size={15} />เพิ่ม</button>

@@ -921,7 +921,8 @@ function AnnPersonPick({ emps, id, name, empty, onPick }) {
 /* ---------- HR: นำเข้าใบเตือนจากไฟล์ Excel/CSV (26/11/2569) ----------
    ตรวจในฐานก่อน (disciplinary_import p_commit=false) → แสดงผลรายแถว → นำเข้าจริง → แนะนำให้กดดึงคะแนนหัก */
 const WARN_COLS = { "รหัสพนักงาน": "employee_id", "ชื่อ-สกุล": "name", "ชื่อ": "name", "วันที่": "date", "ประเภท": "type", "เหตุผล": "reason", "เลขที่หนังสือ": "doc_no" };
-function annWarnTemplate() {
+async function annWarnTemplate() {
+  try { await window.needXLSX(); } catch (e) { toast(e.message, "x"); return; }
   const X = window.XLSX; if (!X) { toast("โหลดตัวสร้าง Excel ไม่สำเร็จ", "x"); return; }
   const ws = X.utils.aoa_to_sheet([["รหัสพนักงาน", "ชื่อ-สกุล", "วันที่", "ประเภท", "เหตุผล", "เลขที่หนังสือ"]]);
   ws["!cols"] = [{ wch: 14 }, { wch: 28 }, { wch: 14 }, { wch: 20 }, { wch: 48 }, { wch: 16 }];
@@ -945,7 +946,7 @@ function AnnWarnImport({ onDone }) {
     if (!file) return;
     setChk(null); setDone(null); setRows(null); setFname(file.name);
     try {
-      const X = window.XLSX;
+      const X = await window.needXLSX();
       const wb = /\.csv$/i.test(file.name) ? X.read(await file.text(), { type: "string", raw: true }) : X.read(await file.arrayBuffer(), { type: "array", cellDates: true });
       const raw = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: true });
       const out = raw.map((r) => { const o = {}; Object.keys(r).forEach((h) => { const k = WARN_COLS[String(h).replace(/\s*\*\s*$/, "").trim()]; if (k) o[k] = cell(r[h]); }); return o; })
@@ -1657,7 +1658,8 @@ function annInsights(list, ok, bands, gap, money) {
 }
 
 // ดาวน์โหลด Excel หลายชีต · sheets = [[ชื่อชีต, ตาราง (array of array), แถวหัวตาราง]]
-function annXlsx(filename, sheets) {
+async function annXlsx(filename, sheets) {
+  try { await window.needXLSX(); } catch (e) { toast(e.message, "x"); return; }
   const X = window.XLSX;
   if (!X) { toast("โหลดตัวสร้าง Excel ไม่สำเร็จ — ลองรีเฟรชหน้า", "x"); return; }
   const wb = X.utils.book_new();

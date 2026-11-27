@@ -173,6 +173,7 @@ function ImportEmployeesModal({ ctx, onClose }) {
     const file = ev.target.files[0]; if (!file) return;
     setFileName(file.name);
     try {
+      await window.needXLSX();   // โหลดตัวทำ Excel ตอนใช้ (27/11/2569)
       const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
       // CSV must be decoded as UTF-8 text (SheetJS treats raw bytes as Latin-1);
       // real .xlsx is a zip with UTF-8 inside, so the binary path is correct there.

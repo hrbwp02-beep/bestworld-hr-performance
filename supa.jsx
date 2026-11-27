@@ -10,6 +10,21 @@ const SUPABASE_KEY = "sb_publishable_4dkNVOZYH2975pJd32gwig_IAOzMLtm";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 window.sb = sb;
 
+// ตัวทำ Excel (SheetJS ~200 KB) — โหลดเฉพาะตอนกดออก/นำเข้า Excel ไม่ต้องโหลดทุกครั้งที่เปิดเว็บ (27/11/2569)
+// ใช้: await window.needXLSX() ก่อนเรียก window.XLSX
+let _xlsxP = null;
+window.needXLSX = () => {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!_xlsxP) _xlsxP = new Promise((ok, bad) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s.onload = () => ok(window.XLSX);
+    s.onerror = () => { _xlsxP = null; bad(new Error("โหลดตัวทำ Excel ไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองใหม่")); };
+    document.head.appendChild(s);
+  });
+  return _xlsxP;
+};
+
 // ===== โหมด "ดูในมุมมองของบัญชีอื่น" (HR/admin ใช้ทดสอบ · 16/11/2569) =====
 // เลือกบัญชีจากเมนูบนแถบด้านบน → เก็บใน sessionStorage แล้วโหลดหน้าใหม่
 // · ใบประเมิน/สถานะ คำนวณในฐานด้วยสิทธิ์ของบัญชีนั้นจริง (RPC perf_view_as — ฐานตรวจว่าผู้เรียกเป็น HR/admin)
@@ -108,27 +123,37 @@ const _num = (x) => (x == null ? null : Number(x));
 async function loadHRData() {
   // who is logged in right now (for permission gating + showing the real user)
   let authEmail = "";
-  try { const { data } = await sb.auth.getUser(); authEmail = (data?.user?.email || "").toLowerCase(); } catch { /* not logged in */ }
 
   const tables = [
     "hr_departments", "competencies", "employees", "jd_library", "notifications",
     "kpi_items", "jd_items", "kpi_defs", "submissions", "teams", "app_users", "performance_trend",
   ];
-  const results = await Promise.all(
-    tables.map((t) => sb.from(t).select("*").order("sort", { ascending: true }))
-  );
-  // app_settings is a single row (no sort column) — fetch separately
-  results.push(await sb.from("app_settings").select("*").eq("id", 1).maybeSingle());
+  // 27/11/2569 — ดึงทุกอย่างที่ไม่ต้องรอกันพร้อมกันในรอบเดียว (เดิมดึงต่อกัน ~9 รอบ ทำให้รอนานหลังล็อกอิน)
+  const [userRes, results, appSetRes, extra, perfPair, hrRes] = await Promise.all([
+    sb.auth.getUser().catch(() => ({ data: null })),
+    Promise.all(tables.map((t) => sb.from(t).select("*").order("sort", { ascending: true }))),
+    // app_settings is a single row (no sort column) — fetch separately
+    sb.from("app_settings").select("*").eq("id", 1).maybeSingle(),
+    // ตารางใหม่ (ไม่มีคอลัมน์ sort) — error ไม่ทำให้ทั้งระบบล่ม
+    Promise.all([
+      sb.from("disciplinary").select("*").order("date", { ascending: false }),
+      sb.from("hr_trainings").select("*").order("date", { ascending: false }),
+      sb.from("cycle_archive").select("*").order("cycle_year", { ascending: true }),
+      sb.from("hr_audit_log").select("*").order("at", { ascending: false }).limit(50),
+    ]),
+    Promise.all([
+      sb.from("perf_cycles").select("*").order("id", { ascending: false }).limit(1).maybeSingle(),
+      sb.from("perf_exclusions").select("employee_id, reason"),
+    ]),
+    // HR roster (demographic dataset for the HR data dashboard) — separate from eval employees
+    sb.from("hr_roster").select("*").order("sort", { ascending: true }),
+  ]);
+  authEmail = ((userRes && userRes.data && userRes.data.user && userRes.data.user.email) || "").toLowerCase();
+  results.push(appSetRes);
   const failed = results.filter((r) => r.error);
   if (failed.length) throw new Error(failed.map((r) => r.error.message).join(" · "));
 
-  // ตารางใหม่ (ไม่มีคอลัมน์ sort) — โหลดแยก ไม่ให้ error ทำให้ทั้งระบบล่ม
-  const [disc, trains, cycArc, audit] = await Promise.all([
-    sb.from("disciplinary").select("*").order("date", { ascending: false }),
-    sb.from("hr_trainings").select("*").order("date", { ascending: false }),
-    sb.from("cycle_archive").select("*").order("cycle_year", { ascending: true }),
-    sb.from("hr_audit_log").select("*").order("at", { ascending: false }).limit(50),
-  ]);
+  const [disc, trains, cycArc, audit] = extra;
   window.DISCIPLINARY = disc.data || [];
   window.TRAININGS = trains.data || [];
   window.CYCLE_ARCHIVE = cycArc.data || [];
@@ -155,7 +180,14 @@ async function loadHRData() {
 
   // evaluations are the single source of truth for an employee's final score & grade
   // (weighted KPI+Competency+JD per app_settings). Fall back to kpi/comp when not evaluated.
-  const evalRes = await sb.from("evaluations").select("*").eq("cycle_year", cycleYear);
+  // รอบที่ 2 (ต้องรู้ปี/รอบก่อน) — ดึงพร้อมกัน 3 อย่าง
+  const [perfCyc, perfEx] = perfPair;
+  window.PERF_CYCLE = perfCyc.data || null;
+  const [evalRes, annRes, monthlyRes] = await Promise.all([
+    sb.from("evaluations").select("*").eq("cycle_year", cycleYear),
+    window.PERF_CYCLE ? sb.rpc("perf_list", { p_cycle: window.PERF_CYCLE.id }) : Promise.resolve({ data: [] }),
+    sb.from("kpi_monthly").select("*").eq("year", cycleYear),
+  ]);
   if (evalRes.error) throw new Error(evalRes.error.message);
   const evalByEmp = {};
   (evalRes.data || []).forEach((r) => { evalByEmp[r.employee_id] = r; });
@@ -180,14 +212,8 @@ async function loadHRData() {
   });
   // ===== ผลประเมินประจำปีแบบใหม่ (perf_list) เป็นแหล่งข้อมูลเดียวของคะแนน/เกรด/สถานะทุกหน้า =====
   // ระบบเดิม (evaluations / employees.kpi / comp) ไม่มีข้อมูลแล้ว — ถ้าไม่แทนที่ หน้าแดชบอร์ด/รายชื่อจะไม่ตรงกับหน้าประเมินประจำปี
-  const [perfCyc, perfEx] = await Promise.all([
-    sb.from("perf_cycles").select("*").order("id", { ascending: false }).limit(1).maybeSingle(),
-    sb.from("perf_exclusions").select("employee_id, reason"),
-  ]);
-  window.PERF_CYCLE = perfCyc.data || null;
   window.PERF_EXCLUDED = {}; (perfEx.data || []).forEach((x) => { window.PERF_EXCLUDED[x.employee_id] = x.reason || "ไม่ต้องประเมิน"; });
   if (window.PERF_CYCLE && window.PERF_CYCLE.config && window.PERF_CYCLE.config.bands) window.PERF_BANDS = window.PERF_CYCLE.config.bands;
-  const annRes = window.PERF_CYCLE ? await sb.rpc("perf_list", { p_cycle: window.PERF_CYCLE.id }) : { data: [] };
   const annByEmp = {}; (annRes.data || []).forEach((r) => { annByEmp[r.employee_id] = r; });
   // รหัสพนักงานที่เป็นผู้ประเมินคนที่ 1/2 ในรอบนี้ — บัญชี admin ที่ผูกรหัสแต่ไม่ได้เป็นผู้ประเมิน (เช่น ceo@ ประธาน) ไม่ต้องเข้าโหมดผู้ประเมิน
   window.PERF_EVALUATOR_IDS = {}; (annRes.data || []).forEach((r) => { if (r.evaluator_id) window.PERF_EVALUATOR_IDS[r.evaluator_id] = 1; if (r.reviewer_id) window.PERF_EVALUATOR_IDS[r.reviewer_id] = 1; });
@@ -241,7 +267,6 @@ async function loadHRData() {
   }));
 
   // monthly KPI results for the current cycle → map { [kpi_id]: { 1..12: value } }
-  const monthlyRes = await sb.from("kpi_monthly").select("*").eq("year", cycleYear);
   const KPI_MONTHLY = {};
   if (!monthlyRes.error) (monthlyRes.data || []).forEach((m) => { (KPI_MONTHLY[m.kpi_id] = KPI_MONTHLY[m.kpi_id] || {})[m.month] = _num(m.value); });
   // actual = average of entered monthly results (so overview/scoring reflect monthly data)
@@ -251,8 +276,6 @@ async function loadHRData() {
   // submissions: files/versions/audit already arrive as parsed JSON
   const SUBMISSIONS = subRows.map((s) => ({ ...s }));
 
-  // HR roster (demographic dataset for the HR data dashboard) — separate from eval employees
-  const hrRes = await sb.from("hr_roster").select("*").order("sort", { ascending: true });
   const HR_ROSTER = hrRes.error ? [] : (hrRes.data || []);
 
   // ----- company summary: headcount & status from the REAL employee records -----

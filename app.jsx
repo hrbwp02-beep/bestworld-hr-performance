@@ -226,13 +226,17 @@ function App() {
   // โหมดผู้ประเมินของผู้บริหาร (20/11/2569): บัญชี admin/hr ที่ผูกกับพนักงาน (asst@ = เบญจมาศ, md@ = ภคกร) เข้ามาเห็นหน้าจอแบบผู้ประเมินคนอื่น
   // เป็นค่าเริ่มต้น · กด "มุมมองผู้บริหาร" บนแถบบนเพื่อกลับไปเห็นทั้งองค์กร (สิทธิ์ admin ในฐานไม่เปลี่ยน) · จำค่าไว้ในเครื่อง (localStorage)
   const evalCapable = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id && !!(window.PERF_EVALUATOR_IDS || {})[cu.employee_id];
-  let evalPref = "eval"; try { evalPref = localStorage.getItem("bwp_eval_mode") || "eval"; } catch (e) {}
+  // ประธาน (ceo@) — 27/11/2569: HR ตั้งให้ท่านประเมินคนขับรถ (สาย "ประธานกรรมการบริษัท") ทำให้ท่านกลายเป็นผู้ประเมิน
+  // เดิมจะเข้าโหมดผู้ประเมิน และกด "มุมมองผู้บริหาร" แล้วได้เมนูเต็มแบบ admin (ไม่ใช่หน้าอ่านง่าย) → แก้: ท่านเริ่มที่มุมมองอ่านง่ายเสมอ
+  // มีปุ่ม "ประเมินพนักงาน" สลับไปกรอกใบของท่าน และกลับมาหน้าอ่านง่ายได้
+  const simpleExec = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id && /^ceo@bwp\.co\.th$/i.test(cu.email || "");
+  let evalPref = simpleExec ? "exec" : "eval"; try { evalPref = localStorage.getItem("bwp_eval_mode") || evalPref; } catch (e) {}
   window.EVAL_MODE = evalCapable && evalPref === "eval";
   const switchMode = () => { try { localStorage.setItem("bwp_eval_mode", window.EVAL_MODE ? "exec" : "eval"); } catch (e) {} window.location.reload(); };
   const EVAL_ROUTES = ["ann:home", "ann:todo", "ann:approve", "ann:flow", "profile"];
   // มุมมองผู้บริหารแบบอ่านง่าย (24/11/2569 HR สั่ง — ประธาน ceo@): บัญชี admin/hr ที่ผูกรหัสพนักงานแต่ไม่ได้เป็นผู้ประเมิน
   // → เมนูย่อเฉพาะสรุปผล/รายงาน/ข้อมูลพนักงาน ไม่มีเมนูตั้งค่า/อนุมัติ · ปุ่ม "มุมมองเต็ม" บนแถบบนสลับได้ (localStorage bwp_exec_full)
-  const execCapable = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id && !evalCapable;
+  const execCapable = (cu.role === "admin" || cu.role === "hr") && !!cu.employee_id && (!evalCapable || (simpleExec && !window.EVAL_MODE));
   let execFull = false; try { execFull = localStorage.getItem("bwp_exec_full") === "1"; } catch (e) {}
   window.EXEC_VIEW = execCapable && !execFull;
   const switchExec = () => { try { localStorage.setItem("bwp_exec_full", window.EXEC_VIEW ? "1" : "0"); } catch (e) {} window.location.reload(); };
@@ -310,7 +314,7 @@ function App() {
           ))}
           {evalCapable && (
             <button className="hcm-tn" title={window.EVAL_MODE ? "กลับไปดูทั้งองค์กร (เมนูผู้บริหาร/HR ครบ)" : "ดูเฉพาะใบที่คุณเป็นผู้ประเมิน"} onClick={switchMode}>
-              <span className="i"><Icon name={window.EVAL_MODE ? "settings" : "list"} size={22} stroke={1.8} /></span><span className="l">{window.EVAL_MODE ? "มุมมองผู้บริหาร" : "มุมมองผู้ประเมิน"}</span>
+              <span className="i"><Icon name={window.EVAL_MODE ? "settings" : "list"} size={22} stroke={1.8} /></span><span className="l">{window.EVAL_MODE ? "มุมมองผู้บริหาร" : simpleExec ? "ประเมินพนักงาน" : "มุมมองผู้ประเมิน"}</span>
             </button>
           )}
           {execCapable && (
